@@ -41,7 +41,10 @@ from connectors.csv_files import (
 from connectors.excel import (
     READER_DAMAGED,
     ExcelUnavailable,
+    NotAWorkbook,
     Sheet,
+    TooLargeToUnpack,
+    compound_streams,
     is_workbook,
     list_sheets,
     load_excel,
@@ -75,6 +78,15 @@ RUN_ON_THIS_FILE = (
 ONE_OBJECT_AT_A_TIME = "A database is previewed one chosen object at a time."
 # And a workbook's are a chosen sheet's (DRIVN-67).
 ONE_SHEET_AT_A_TIME = "A workbook is previewed one chosen sheet at a time."
+OLDER_EXCEL = (
+    "This is an older Excel file (.xls), which DrivnX can't read. Save it as .xlsx in Excel, then"
+    " connect it again."
+)
+PASSWORD_PROTECTED = (
+    "This workbook is password-protected, so DrivnX can't read it. Save a copy without a"
+    " password, then connect that."
+)
+NOT_A_WORKBOOK = "This file isn't an Excel workbook, so it can't be read as one."
 ONLY_A_WORKBOOK = "Only a workbook has sheets."
 NOT_A_SHEET = "Some of these aren't sheets of this workbook."
 NO_FILE_SETTINGS = "A database has no file settings."
@@ -343,9 +355,18 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
         try:
             parquet = is_parquet(path)
             workbook = is_workbook(path)
+            streams = compound_streams(path)
         except OSError:
             # Gone or locked since the checks. The error's text holds the path.
             raise _refuse("DrivnX couldn't read this file.") from None
+        except NotAWorkbook:
+            raise _refuse(NOT_A_WORKBOOK) from None
+        # Excel 97-2003's cells, or Excel 5 and 95's.
+        if streams & {"Workbook", "Book"}:
+            raise _refuse(OLDER_EXCEL)
+        # A workbook Excel encrypted with a password ([MS-OFFCRYPTO]).
+        if "EncryptedPackage" in streams:
+            raise _refuse(PASSWORD_PROTECTED)
         if parquet:
             return _connect_parquet(path, response)
         if workbook:
@@ -363,9 +384,11 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
             scan = scan_csv(path, workspace.temp_directory)
             stat = path.stat()
         except CsvError as error:
-            # Named as Parquet, and neither Parquet nor text.
+            # Named as Parquet or a workbook, and neither that nor text.
             if path.suffix.lower() == ".parquet":
                 raise _refuse(NOT_PARQUET) from None
+            if path.suffix.lower() == ".xlsx":
+                raise _refuse(NOT_A_WORKBOOK) from None
             raise _refuse(str(error)) from None
         except OSError:
             raise _refuse("DrivnX couldn't read this file.") from None
@@ -424,7 +447,12 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
         return _parquet_response(source)
 
     def _connect_xlsx(path: Path, response: Response) -> XlsxSourceResponse:
-        sheets = list_sheets(path)
+        try:
+            sheets = list_sheets(path)
+        except NotAWorkbook:
+            raise _refuse(NOT_A_WORKBOOK) from None
+        except TooLargeToUnpack as error:
+            raise _refuse(str(error)) from None
         stat = path.stat()
         chosen = first_chosen(sheets)
         source = StoredXlsxSource(

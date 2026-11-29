@@ -1,8 +1,9 @@
 """Connecting an XLSX workbook, listing and choosing its sheets, DRIVN-60 AC-01 (DRIVN-66)."""
 
 import sqlite3
+import struct
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -265,3 +266,275 @@ def test_choosing_the_sheets_of_no_source_finds_nothing(client: TestClient) -> N
 
     assert response.status_code == 404
     assert response.json()["detail"] == "There's no such source."
+
+
+NOT_A_WORKBOOK = "This file isn't an Excel workbook, so it can't be read as one."
+
+
+def refused(client: TestClient, path: Path) -> str:
+    """Connecting the file is refused, nothing is saved, and the reason never names the path."""
+    response = client.post("/api/sources", json={"path": str(path)})
+    assert response.status_code == 422, response.text
+    assert client.get("/api/sources").json() == []
+    detail = response.json()["detail"]
+    assert str(path.parent) not in detail
+    return detail
+
+
+def test_a_file_named_xlsx_that_isnt_one_is_refused(client: TestClient, tmp_path: Path) -> None:
+    # DRIVN-60/AC-06: neither a workbook nor text.
+    path = tmp_path / "sales.xlsx"
+    path.write_bytes(bytes(range(256)) * 4)
+
+    assert refused(client, path) == NOT_A_WORKBOOK
+
+
+def without_workbook(path: Path) -> None:
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("notes.txt", "a ZIP, not a workbook")
+
+
+def cut_short(path: Path) -> None:
+    whole = sales(path.parent).read_bytes()
+    path.write_bytes(whole[: len(whole) // 2])
+
+
+def broken_xml(path: Path) -> None:
+    whole = sales(path.parent)
+    with zipfile.ZipFile(whole) as source, zipfile.ZipFile(path, "w") as archive:
+        for item in source.infolist():
+            content = source.read(item)
+            archive.writestr(item, b"<workbook" if item.filename == "xl/workbook.xml" else content)
+    whole.unlink()
+
+
+def garbled(path: Path) -> None:
+    """`xl/workbook.xml`'s packed bytes replaced with ones no deflate stream starts with."""
+    whole = sales(path.parent)
+    data = bytearray(whole.read_bytes())
+    with zipfile.ZipFile(whole) as archive:
+        part = archive.getinfo("xl/workbook.xml")
+    name_length, extra_length = struct.unpack_from("<HH", data, part.header_offset + 26)
+    start = part.header_offset + 30 + name_length + extra_length
+    data[start : start + part.compress_size] = b"\xff" * part.compress_size
+    path.write_bytes(data)
+    whole.unlink()
+
+
+@pytest.mark.parametrize("damage", [without_workbook, cut_short, broken_xml, garbled])
+def test_a_zip_that_isnt_a_workbook_is_refused(
+    client: TestClient, tmp_path: Path, damage: Callable[[Path], None]
+) -> None:
+    # DRIVN-60/AC-06
+    path = tmp_path / "data" / "damaged.xlsx"
+    path.parent.mkdir(exist_ok=True)
+    damage(path)
+
+    assert refused(client, path) == NOT_A_WORKBOOK
+
+
+FREE, END_OF_CHAIN, FAT_SECTOR, DIFAT_SECTOR = 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFFD, 0xFFFFFFFC
+NO_STREAM = 0xFFFFFFFF
+
+
+def compound(path: Path, streams: list[str], directory_at: int | None = None) -> Path:
+    """An OLE compound file, the container of an .xls file and of a password-protected workbook,
+    holding these empty streams. Version 3, 512-byte sectors of 128 FAT entries or four directory
+    entries: the FAT sectors first, then the DIFAT sectors listing those past the header's 109,
+    then free sectors up to `directory_at`, then the directory. Written by hand from [MS-CFB]."""
+    entries = ["Root Entry", *streams]
+    directory_sectors = -(-len(entries) // 4)
+    fat_sectors = 1
+    while True:
+        difat_sectors = -(-max(fat_sectors - 109, 0) // 127)
+        first = fat_sectors + difat_sectors if directory_at is None else directory_at
+        if fat_sectors * 128 >= first + directory_sectors:
+            break
+        fat_sectors += 1
+    assert first >= fat_sectors + difat_sectors
+    kinds = [FREE] * (fat_sectors * 128)
+    kinds[:fat_sectors] = [FAT_SECTOR] * fat_sectors
+    kinds[fat_sectors : fat_sectors + difat_sectors] = [DIFAT_SECTOR] * difat_sectors
+    for at in range(first, first + directory_sectors):
+        kinds[at] = at + 1 if at < first + directory_sectors - 1 else END_OF_CHAIN
+    listed = list(range(fat_sectors))
+    difat = b""
+    for index in range(difat_sectors):
+        chunk = listed[109 + index * 127 : 109 + (index + 1) * 127]
+        following = fat_sectors + index + 1 if index < difat_sectors - 1 else END_OF_CHAIN
+        difat += struct.pack("<128I", *chunk, *[FREE] * (127 - len(chunk)), following)
+    header = b"".join(
+        [
+            bytes.fromhex("D0CF11E0A1B11AE1"),
+            bytes(16),
+            struct.pack("<HHHHH", 0x3E, 3, 0xFFFE, 9, 6),
+            bytes(6),
+            struct.pack(
+                "<IIIIIIIII",
+                0,
+                fat_sectors,
+                first,
+                0,
+                0x1000,
+                END_OF_CHAIN,
+                0,
+                fat_sectors if difat_sectors else END_OF_CHAIN,
+                difat_sectors,
+            ),
+            struct.pack("<109I", *listed[:109], *[FREE] * (109 - len(listed[:109]))),
+        ]
+    )
+    directory = b""
+    for index, name in enumerate(entries):
+        encoded = (name + "\0").encode("utf-16-le")
+        kind = 5 if index == 0 else 2
+        child = 1 if index == 0 and streams else NO_STREAM
+        sibling = index + 1 if 0 < index < len(entries) - 1 else NO_STREAM
+        directory += b"".join(
+            [
+                encoded.ljust(64, b"\0"),
+                struct.pack("<HBB", len(encoded), kind, 1),
+                struct.pack("<III", NO_STREAM, sibling, child),
+                bytes(16 + 4 + 8 + 8),
+                struct.pack("<IQ", END_OF_CHAIN, 0),
+            ]
+        )
+    free = bytes(512 * (first - fat_sectors - difat_sectors))
+    fat = struct.pack(f"<{len(kinds)}I", *kinds)
+    path.write_bytes(header + fat + difat + free + directory.ljust(512 * directory_sectors, b"\0"))
+    return path
+
+
+@pytest.mark.parametrize(
+    "streams",
+    [
+        # Excel 97-2003 keeps its cells in a compound file's `Workbook` stream,
+        ["Workbook", "\x05SummaryInformation", "\x05DocumentSummaryInformation"],
+        # and Excel 5 and 95 in its `Book` stream.
+        ["Book"],
+        # Past the directory's first sector, which holds four entries.
+        ["\x01CompObj", "\x01Ole", "\x05SummaryInformation", "Workbook"],
+    ],
+)
+def test_an_xls_file_is_refused(client: TestClient, tmp_path: Path, streams: list[str]) -> None:
+    # DRIVN-60/AC-06
+    path = compound(tmp_path / "sales.xls", streams)
+
+    assert refused(client, path) == (
+        "This is an older Excel file (.xls), which DrivnX can't read. Save it as .xlsx in Excel,"
+        " then connect it again."
+    )
+
+
+def test_a_large_xls_file_is_refused(client: TestClient, tmp_path: Path) -> None:
+    # DRIVN-60/AC-06: in a file over about 7 MB, the FAT sectors past the header's 109 are listed
+    # in a chain of DIFAT sectors, two here, and the directory can be placed by any of them.
+    path = compound(tmp_path / "sales.xls", ["Workbook"], directory_at=300 * 128)
+
+    assert refused(client, path) == (
+        "This is an older Excel file (.xls), which DrivnX can't read. Save it as .xlsx in Excel,"
+        " then connect it again."
+    )
+
+
+def test_a_compound_file_with_sectors_no_version_has_is_refused(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # DRIVN-60/AC-06: [MS-CFB] sectors are 512 or 4,096 bytes. A header asking for 64 KB ones,
+    # or a gigabyte, would have DrivnX read that much at once.
+    path = compound(tmp_path / "sales.xls", ["Workbook"])
+    data = bytearray(path.read_bytes())
+    struct.pack_into("<H", data, 30, 16)
+    path.write_bytes(data)
+
+    assert refused(client, path) == NOT_A_WORKBOOK
+
+
+def test_a_password_protected_workbook_is_refused(client: TestClient, tmp_path: Path) -> None:
+    # DRIVN-60/AC-06: Excel encrypts the whole workbook into a compound file's `EncryptedPackage`
+    # stream, with the key's details in `EncryptionInfo` ([MS-OFFCRYPTO]).
+    path = compound(
+        tmp_path / "sales.xlsx", ["\x06DataSpaces", "EncryptionInfo", "EncryptedPackage"]
+    )
+
+    assert refused(client, path) == (
+        "This workbook is password-protected, so DrivnX can't read it. Save a copy without a"
+        " password, then connect that."
+    )
+
+
+def declaring(path: Path, part: str, unpacked: int) -> Path:
+    """The workbook, with its ZIP's central directory saying `part` unpacks to this many bytes."""
+    data = bytearray(path.read_bytes())
+    at = 0
+    while True:
+        at = data.index(b"PK\x01\x02", at)
+        name_length = struct.unpack_from("<H", data, at + 28)[0]
+        if data[at + 46 : at + 46 + name_length].decode() == part:
+            struct.pack_into("<I", data, at + 24, unpacked)
+            path.write_bytes(data)
+            return path
+        at += 46
+
+
+def test_a_workbook_over_2_gb_unpacked_is_refused(client: TestClient, tmp_path: Path) -> None:
+    # DRIVN-60/AC-06: from the sizes its ZIP says, before any part is unpacked.
+    path = declaring(sales(tmp_path), "xl/worksheets/sheet1.xml", 3_000_000_000)
+
+    assert refused(client, path) == (
+        "This workbook would take more than 2 GB to unpack, so DrivnX won't read it."
+    )
+
+
+FAR_MORE_THAN_ITS_SIZE = (
+    "This workbook would take far more space to unpack than its size on disk, so DrivnX won't"
+    " read it."
+)
+
+
+def test_a_workbook_over_200_times_its_size_unpacked_is_refused(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # DRIVN-60/AC-06: 20 MB of spaces packs to a few KB, as a ZIP bomb's parts do.
+    path = sales(tmp_path)
+    with zipfile.ZipFile(path, "a", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("xl/padding.xml", " " * 20_000_000)
+
+    assert refused(client, path) == FAR_MORE_THAN_ITS_SIZE
+
+
+@pytest.mark.parametrize(("over", "status"), [(0, 201), (1, 422)])
+def test_the_unpack_ratio_refuses_only_more_than_200_times(
+    client: TestClient, tmp_path: Path, over: int, status: int
+) -> None:
+    # DRIVN-60/AC-06: exactly 200 times its packed size is still read.
+    path = sales(tmp_path)
+    with zipfile.ZipFile(path) as archive:
+        parts = archive.infolist()
+    packed = sum(part.compress_size for part in parts)
+    others = sum(part.file_size for part in parts if part.filename != "xl/workbook.xml")
+    declaring(path, "xl/workbook.xml", 200 * packed - others + over)
+
+    response = client.post("/api/sources", json={"path": str(path)})
+
+    assert response.status_code == status, response.text
+
+
+@pytest.mark.parametrize(
+    ("over", "reason"),
+    [
+        # Not over 2 GB, though far over 200 times its packed size,
+        (0, FAR_MORE_THAN_ITS_SIZE),
+        (1, "This workbook would take more than 2 GB to unpack, so DrivnX won't read it."),
+    ],
+)
+def test_the_unpack_limit_refuses_only_more_than_2_gb(
+    client: TestClient, tmp_path: Path, over: int, reason: str
+) -> None:
+    # DRIVN-60/AC-06: 2 GB as DrivnX shows sizes, 2 × 1024³ bytes.
+    path = sales(tmp_path)
+    with zipfile.ZipFile(path) as archive:
+        others = sum(part.file_size for part in archive.infolist() if part.filename != "xl/workbook.xml")
+    declaring(path, "xl/workbook.xml", 2 * 1024**3 - others + over)
+
+    assert refused(client, path) == reason
