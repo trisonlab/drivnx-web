@@ -2,8 +2,8 @@
 
 Every wheel gets the UI built from this checkout, and pins what running DrivnX needs to `uv.lock`
 (Section 7 of the direction doc), so installing the wheel gets the versions that were tested. It
-also carries DuckDB's PostgreSQL extension for each tested platform, checked against pinned hashes
-(ADR 0006), as DrivnX itself never downloads one.
+also carries DuckDB's PostgreSQL and `excel` extensions for each tested platform, checked against
+pinned hashes (ADR 0006, ADR 0011), as DrivnX itself never downloads one.
 Installing from this folder doesn't: uv then reads the ranges in `pyproject.toml`, not these pins.
 """
 
@@ -16,9 +16,9 @@ from typing import Any
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
 
-def _postgres_fetcher(root: Path):
-    """`hatch_postgres.py`, loaded by its path: the build runs with only hatchling installed."""
-    spec = importlib.util.spec_from_file_location("hatch_postgres", root / "hatch_postgres.py")
+def _extension_fetcher(root: Path):
+    """`hatch_extensions.py`, loaded by its path: the build runs with only hatchling installed."""
+    spec = importlib.util.spec_from_file_location("hatch_extensions", root / "hatch_extensions.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -34,18 +34,18 @@ def _command(name: str) -> str:
 class WheelBuild(BuildHookInterface):
     def initialize(self, version: str, build_data: dict[str, Any]) -> None:
         root = Path(self.root)
-        extension = root / "packages" / "connectors" / "postgres_extension"
+        connectors = root / "packages" / "connectors"
+        fetcher = _extension_fetcher(root)
         # An editable install runs from this source tree, and `uv sync` shouldn't need pnpm. It
-        # needs this machine's PostgreSQL extension, though, for tests and `uv run` (ADR 0006).
+        # needs this machine's extensions, though, for tests and `uv run` (ADR 0006).
         if version == "editable":
-            postgres = _postgres_fetcher(root)
-            platform = postgres.this_platform()
-            if platform in postgres.POSTGRES_EXTENSION["sha256"] and not (
-                extension / platform / postgres.NAME
-            ).is_file():
-                postgres.fetch_postgres_extension(
-                    [platform], extension, postgres.REPOSITORY, postgres.POSTGRES_EXTENSION
-                )
+            platform = fetcher.this_platform()
+            for manifest in fetcher.EXTENSIONS:
+                folder = connectors / manifest["folder"]
+                if platform in manifest["sha256"] and not (
+                    folder / platform / f"{manifest['name']}.duckdb_extension"
+                ).is_file():
+                    fetcher.fetch_extension([platform], folder, fetcher.REPOSITORY, manifest)
             return
         pnpm = _command("pnpm")
         web = root / "apps" / "web"
@@ -78,12 +78,9 @@ class WheelBuild(BuildHookInterface):
         locked = pins.stdout.split("\n")[:-1]
         build_data["dependencies"] += locked
         # One wheel for every tested platform (ADR 0006). Emptied first, as with the UI.
-        postgres = _postgres_fetcher(root)
-        postgres.check_locked_duckdb(locked, postgres.POSTGRES_EXTENSION)
-        shutil.rmtree(extension, ignore_errors=True)
-        postgres.fetch_postgres_extension(
-            postgres.POSTGRES_EXTENSION["sha256"],
-            extension,
-            postgres.REPOSITORY,
-            postgres.POSTGRES_EXTENSION,
-        )
+        for manifest in fetcher.EXTENSIONS:
+            fetcher.check_locked_duckdb(locked, manifest)
+        for manifest in fetcher.EXTENSIONS:
+            folder = connectors / manifest["folder"]
+            shutil.rmtree(folder, ignore_errors=True)
+            fetcher.fetch_extension(manifest["sha256"], folder, fetcher.REPOSITORY, manifest)

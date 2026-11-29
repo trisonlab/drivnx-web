@@ -1,6 +1,7 @@
 # 0006 — DuckDB's PostgreSQL extension ships in the wheel, and one script starts PostgreSQL for tests
 
-- **Status:** Accepted 2026-11-13
+- **Status:** Accepted 2026-11-13; Decision 2 amended by ADR 0011 (`hatch_postgres.py` is now `hatch_extensions.py`,
+  with the `excel` extension, DRIVN-65)
 - **Date:** 2026-11-13
 - **Source:** The user's decisions in chat on 2026-11-13, recorded in spec `DRIVN-45` (revision 2: "the PostgreSQL
   extension is bundled in the wheel") and in ticket DRIVN-46's plan; ADR 0005; the CI rules in `tests/integration/test_ci.py`

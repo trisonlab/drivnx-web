@@ -13,6 +13,8 @@ apps/local-api/local_api/ui/
 
 # DuckDB's PostgreSQL extension, fetched by the wheel build and by uv sync (ADR 0006)
 packages/connectors/postgres_extension/
+# and its excel extension (ADR 0011)
+packages/connectors/excel_extension/
 
 # ai-skills:begin (managed; regenerated on every init/add/remove/update/sync)
 .ai/knowledge/engagement/
