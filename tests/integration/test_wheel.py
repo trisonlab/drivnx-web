@@ -66,14 +66,21 @@ def test_building_the_wheel_builds_the_ui_into_it(wheel_names: list[str]) -> Non
     assert any(name.startswith(f"{UI}/assets/") for name in wheel_names)
 
 
-def test_the_wheel_carries_the_postgres_extension_for_each_tested_platform(
-    wheel_names: list[str],
+# Each bundled extension's folder in `connectors`, and its file.
+BUNDLED = [
+    ("postgres_extension", "postgres_scanner.duckdb_extension"),
+    ("excel_extension", "excel.duckdb_extension"),
+]
+
+
+@pytest.mark.parametrize(("folder", "file"), BUNDLED)
+def test_the_wheel_carries_each_extension_for_each_tested_platform(
+    wheel_names: list[str], folder: str, file: str
 ) -> None:
-    # DRIVN-45/AC-07 (ADR 0006): one wheel for every platform, and DrivnX downloads none.
-    assert {
-        name for name in wheel_names if name.startswith("connectors/postgres_extension/")
-    } == {
-        f"connectors/postgres_extension/{platform}/postgres_scanner.duckdb_extension"
+    # DRIVN-45/AC-07 and DRIVN-60/AC-23 (ADR 0006, ADR 0011): one wheel for every platform,
+    # and DrivnX downloads none.
+    assert {name for name in wheel_names if name.startswith(f"connectors/{folder}/")} == {
+        f"connectors/{folder}/{platform}/{file}"
         for platform in ("linux_amd64", "osx_arm64", "windows_amd64")
     }
 
@@ -155,18 +162,18 @@ def test_a_development_install_doesnt_build_the_ui(clean_checkout: Path) -> None
     assert not (clean_checkout / "apps/web/node_modules").exists()
 
 
-def test_a_development_install_fetches_this_machines_postgres_extension(
-    clean_checkout: Path,
-) -> None:
-    # DRIVN-45/AC-07 (ADR 0006): tests and `uv run` load it from the source tree.
+def test_a_development_install_fetches_this_machines_extensions(clean_checkout: Path) -> None:
+    # DRIVN-45/AC-07 and DRIVN-60/AC-23 (ADR 0006): tests and `uv run` load them from the
+    # source tree.
     platform = duckdb.execute("PRAGMA platform").fetchone()[0]
 
     run("uv", "sync", "--frozen", cwd=clean_checkout)
 
-    fetched = clean_checkout / "packages/connectors/postgres_extension"
-    assert [path.relative_to(fetched).as_posix() for path in fetched.rglob("*.*")] == [
-        f"{platform}/postgres_scanner.duckdb_extension"
-    ]
+    for folder, file in BUNDLED:
+        fetched = clean_checkout / "packages/connectors" / folder
+        assert [path.relative_to(fetched).as_posix() for path in fetched.rglob("*.*")] == [
+            f"{platform}/{file}"
+        ]
 
 
 def _normal(name: str) -> str:

@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
+import duckdb
 from artifacts.profiles import RunInProgress
 from artifacts.sources import (
     StoredField,
@@ -26,11 +27,13 @@ from connectors.csv_files import (
     NOT_REGULAR_FILE,
     CsvError,
     detect_encoding,
+    duckdb_connection,
     normalised_type,
     read_columns,
     read_page,
     scan_csv,
 )
+from connectors.excel import READER_DAMAGED, ExcelUnavailable, is_workbook, load_excel
 from connectors.parquet_files import (
     NOT_PARQUET,
     ParquetError,
@@ -272,11 +275,22 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
             return _file_response(existing)
         try:
             parquet = is_parquet(path)
+            workbook = is_workbook(path)
         except OSError:
             # Gone or locked since the checks. The error's text holds the path.
             raise _refuse("DrivnX couldn't read this file.") from None
         if parquet:
             return _connect_parquet(path, response)
+        if workbook:
+            with duckdb_connection(workspace.temp_directory) as connection:
+                try:
+                    load_excel(connection)
+                except ExcelUnavailable as error:
+                    raise _refuse(str(error)) from None
+                except (duckdb.Error, OSError):
+                    # A bundled file DuckDB refuses, or a folder DrivnX can't search. Either
+                    # error's text names the file's path.
+                    raise _refuse(READER_DAMAGED) from None
         try:
             scan = scan_csv(path, workspace.temp_directory)
             stat = path.stat()

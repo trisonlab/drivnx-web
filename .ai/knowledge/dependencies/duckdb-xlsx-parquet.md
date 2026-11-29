@@ -1,22 +1,26 @@
 ---
-title: How DuckDB 2.0.0 reads XLSX (excel extension, not bundled) and Parquet (built in)
+title: How DuckDB 2.0.0 reads XLSX (excel extension, bundled since DRIVN-65) and Parquet (built in)
 status: INFERRED
-updated: '2026-11-27'
+updated: '2026-11-28'
 evidence:
 - path: pyproject.toml
-  sha256: 44e6c51efc357b05bccb13ace5dd1da37ab07d5858303c7cc8492d621368d91b
+  sha256: c71c2ef5b8bce6cf8543d68821b1d79e42f9a92890f05e8787616ccd33f52612
 - path: uv.lock
   sha256: 71f0537a186d2156f44af20e562dbb391f880e540b9621813cbcb571906d693f
-- path: hatch_postgres.py
-  sha256: 1b0d0fc26a8a76d33f62dda14623794a84da197094428a799ecff8344f1e8784
+- path: hatch_extensions.py
+  sha256: cc234853bf038b133d5a0ce2b16141414de002b705404896bc28be4f8ae94051
+- path: packages/connectors/excel.py
+  sha256: ef3d5721dd91459f0b2eb7d3233ca7ffba47226ce702196b92ad652be16b432e
+- path: tests/integration/test_excel_extension.py
+  sha256: 33c51fa8cd1f3ff49fc8df450a99e970134fc8851c236b3c08a798631f6b3cd9
 - path: docs/adr/0006-postgres-extension-in-the-wheel.md
-  sha256: 5db83887b3a05068316af944d09589e3ac35f3f902b90cba25554ab9bf908207
+  sha256: 6f72f5f21626051f0b340e00ab1a1b9596f1dca722bd181028b6f68a8e20f915
 - path: packages/connectors/csv_files.py
   sha256: 085f4ed82bf8e147ad4b653ee8de548b3c939e6aa50734827a79ebfe47e30dad
 - path: packages/connectors/parquet_files.py
   sha256: 9722dfa438ff41e74b061172926806c585924d71656990a818bf5e1500e5261c
 - path: apps/local-api/local_api/sources_api.py
-  sha256: aa95ff219b63b7877e83f70a1f30030c2b5d732f0ebf542f07637e43ada263bc
+  sha256: 35f415216cb754a31a7132bb8d007e73cb0db68be0d0b6d10f5c7be935d892a2
 - path: tests/integration/test_parquet_sources.py
   sha256: a751e9ced00e6875738d12ef8a07a04f6f91bd114639e5ec3e0886f96250399a
 - path: tests/integration/test_parquet_preview_api.py
@@ -29,6 +33,10 @@ evidence:
   sha256: a9623aa5a9e72b70d2c0cdcedc161d915df2aa0b598bbfbac51f9986abc6671d
 - path: docs/adr/0010-parquet-sampling.md
   sha256: a2b002e281db76dda85fb215d57870704fcdbb263ede072a5e0ec70ba082f6a5
+- path: docs/adr/0011-excel-extension-in-the-wheel.md
+  sha256: 8e316dc6554ad07a04cd43959271fc043b4336642ba0bd737ec0c6756271d230
+- path: apps/local-api/local_api/profile_jobs.py
+  sha256: a6468cb270bf14e08421500ddf7a8471627fd68ed8eeb4af00d37c0e760d2038
 sources:
 - https://duckdb.org/docs/2.0/core_extensions/excel.html (retrieved 2026-11-14)
 - https://duckdb.org/docs/2.0/guides/file_formats/excel_import.html (retrieved 2026-11-14)
@@ -36,15 +44,20 @@ sources:
 - https://duckdb.org/docs/2.0/data/parquet/metadata.html (retrieved 2026-11-14)
 - https://github.com/duckdb/duckdb-excel/tree/81bb84b115b97cc4edec4827714cac80da0127e1 (commit "Bump submodules
   for v2.0.0", 2026-10-14)
+- https://extensions.duckdb.org/v2.0.0/{linux_amd64,osx_arm64,windows_amd64}/excel.duckdb_extension.gz (downloaded
+  2026-11-14 and again 2026-11-28, identical)
 ---
 # How DuckDB 2.0.0 reads XLSX and Parquet
 
-Researched 2026-11-14 for the M2 "other local sources" spec. DrivnX pins `duckdb==2.0.0` (`pyproject.toml`, `uv.lock`),
-and loads no extension by name, with autoinstall and autoload off (`packages/connectors/csv_files.py`, `duckdb_connection`).
-External documentation and measurements are not project evidence, so this note stays INFERRED.
+Researched 2026-11-14 for the M2 "other local sources" spec; the XLSX part was run against the bundled extension on
+2026-11-28 (DRIVN-65). DrivnX pins `duckdb==2.0.0` (`pyproject.toml`, `uv.lock`), and loads no extension by name, with
+autoinstall and autoload off (`packages/connectors/csv_files.py`, `duckdb_connection`). External behaviour, even
+measured, is not project evidence, so this note stays INFERRED.
 
-Labels: **[measured]** run here on DuckDB 2.0.0, linux_amd64; **[docs]** DuckDB 2.0 docs; **[source]** duckdb-excel at
-`81bb84b115`, the extension version the v2.0.0 binaries report; **[inferred]** a conclusion from those.
+Labels: **[run]** run on 2026-11-28 here (DuckDB 2.0.0, `linux_amd64`, excel `81bb84b115`), loaded through DrivnX's
+`load_excel`, on workbooks written by hand with Python's `zipfile` (no Excel, no openpyxl, nothing of DrivnX's);
+**[measured]** run here on 2026-11-14; **[docs]** DuckDB 2.0 docs; **[source]** duckdb-excel at `81bb84b115`;
+**[inferred]** a conclusion from those. The scripts were session scratch files, not kept in the repo.
 
 ## Which extension is where [measured]
 
@@ -53,11 +66,11 @@ Labels: **[measured]** run here on DuckDB 2.0.0, linux_amd64; **[docs]** DuckDB 
 | Extension | State |
 |---|---|
 | `parquet` | `STATICALLY_LINKED`, loaded. Nothing to bundle. |
-| `excel` | `NOT_INSTALLED`. It has to be bundled like `postgres_scanner` (ADR 0006), or XLSX can't be read. |
+| `excel` | `NOT_INSTALLED` in the `duckdb` wheel. Bundled since DRIVN-65 as `postgres_scanner` is (ADR 0006). |
 | `spatial` (GDAL `st_read`, the older route to XLSX) | `NOT_INSTALLED`. |
 
 Sizes from `https://extensions.duckdb.org/v2.0.0/<platform>/<name>.duckdb_extension.gz`, downloaded 2026-11-14 with
-`User-Agent: build`:
+`User-Agent: build`, and again on 2026-11-28 with the same sizes and hashes, which `hatch_extensions.py` now pins:
 
 | Platform | `excel` `.gz` | `excel` unpacked | sha256 of `.gz` |
 |---|---|---|---|
@@ -66,56 +79,139 @@ Sizes from `https://extensions.duckdb.org/v2.0.0/<platform>/<name>.duckdb_extens
 | `windows_amd64` | 14,797,292 | 46,694,934 | `e524d6f66e8d7b546c1038bf402241dc18bd556462f3de677c94f05ceb3a61ec` |
 
 All three binaries' footers name extension version `81bb84b115`, DuckDB `v2.0.0` and carry a `duckdb_signature`. For
-comparison, `spatial` on `linux_amd64` is 36,283,733 bytes packed and 108,189,118 unpacked. Bundling `excel` the ADR 0006
-way adds about 22.6 MB to the wheel and about 74 MB installed, against 50.3 MB and 157.7 MB for `postgres_scanner`.
-[inferred] The hashes are public checksums, like those in `hatch_postgres.py`; pin them only after re-downloading in the
-build ticket.
+comparison, `spatial` on `linux_amd64` is 36,283,733 bytes packed and 108,189,118 unpacked.
 
-**NOT RUN:** loading `excel` into DuckDB here. Running the downloaded binary was refused by this session's permission
-guard, so every XLSX behaviour below comes from the docs and the source, not from a run. The ticket that bundles it must
-confirm them.
+**The wheel with it [run]:** 72,893,151 bytes, against 50,310,366 for `main` at `e938d12` built the same day (+22.6
+MB); its files unpack to 231,809,758 bytes, against 157,943,853 (+73.9 MB). The `excel` files are 22,581,023 bytes of
+it compressed. The 2026-11-14 estimate (about 22.6 MB and 74 MB) held.
 
-## XLSX through `read_xlsx` [docs, source]
+**Loading [run]:** `load_excel` loads it by path with DuckDB's signature check on, on a connection whose extension
+folder is empty and whose repository is a closed port (`test_excel_extension.py`); a copy with one byte changed is
+refused with a signature error. Only `linux_amd64` was run here; macOS and Windows are left to CI.
 
-- **Options** (`ReadXLSX::GetFunction`): `header`, `all_varchar`, `ignore_errors`, `range`, `sheet`, `stop_at_empty`,
-  `empty_as_varchar`, `normalize_names`. `normalize_names` is in the source but not the docs page.
-- **Path is a glob** (`Bind` calls `GlobFiles`) and only the first match is read, so `*`, `?` and `[` in a path must be
-  escaped, as `literal_path` already does for CSV.
-- **No way to list sheets.** The first sheet in `workbook.xml` is the default. A wrong name fails with
-  `Sheet "x" not found ... Did you mean`. Hidden sheets are read like visible ones (the `state` attribute is ignored);
-  chart sheets aren't worksheets and aren't offered. [inferred] DrivnX would list sheets itself by reading
-  `xl/workbook.xml` and `xl/_rels/workbook.xml.rels` with Python's `zipfile` and `xml.etree`; the venv's expat is 2.9.0,
-  which limits entity expansion. No new dependency.
-- **Range sniffing without `range`:** the first row with a non-empty cell, from its first non-empty cell to the next empty
-  cell in that row (`RangeSniffer`). A title in A1 above a table gives a one-column range; a gap in the header row cuts the
-  table off at the gap.
-- **`stop_at_empty` defaults to true without `range`:** reading stops silently at the first wholly empty row. With
-  `stop_at_empty = false`, empty rows come back as rows of NULLs.
-- **Header detection** (`HeaderSniffer`, mode MAYBE): the first row is a header only if every cell in it is a non-empty
-  string. Otherwise names are generated from cell references (`A1`, `B1`) or, with an explicit range, column letters.
-  Names are trimmed of Unicode spaces and de-duplicated.
-- **Types come from the first data row only** (docs, `SniffHeader`): DOUBLE for numbers, VARCHAR for strings and errors,
-  BOOLEAN for `b` cells or text `TRUE`/`FALSE`, DATE/TIME/TIMESTAMP from the cell's number format (built-in ids 14–22, or
-  a custom format containing `dd`/`yy` and/or `h`). An empty first cell gives DOUBLE (or VARCHAR with `empty_as_varchar`).
-  A later cell that doesn't cast fails the read with `read_xlsx: Failed to parse cell 'B7': <cast error>`, and the cast
-  error can quote the value; `ignore_errors` makes it NULL.
-- **`all_varchar = true` gives raw stored text:** a date comes back as its serial number (`45292`), a boolean as `1`/`0`,
-  a number as Excel stored it (`0.30000000000000004`). [inferred] So the CSV way of profiling, all text then `TRY_CAST`,
-  would call every date cell "not fitting"; an XLSX profile needs typed reads per column.
-- **Formulas:** only the cached `<v>` is read; `<f>` is ignored. A formula never calculated, or saved by a tool that
-  writes no cached value, reads as empty. [inferred from the parser's tags]
-- **Merged cells:** not handled; the value is in the top-left cell and the others are empty. [inferred: no `mergeCell`
-  handling in the parser]
-- **1904 date system:** not handled; such workbooks' dates would be 1,462 days early. Serials before 1900-03-01 are off
-  by Excel's leap-year bug. [inferred from `ExcelToEpochUS`]
-- **Rich text and phonetic runs:** text runs are concatenated; `rPh` is skipped.
-- **Limits:** 16,384 columns, 1,048,576 rows written by Excel (the reader allows more), 32,767 characters a cell.
-- **Not readable:** `.xls`, and password-protected `.xlsx`, which is an OLE compound file, not a ZIP (miniz then fails
-  with "Failed to open zip for reading"). [inferred] DrivnX can name these by the first bytes `D0 CF 11 E0`.
-- **One thread, streaming:** an 8 KB buffer over the decompressed sheet, so the first rows are cheap. The whole shared
-  strings table is loaded into memory first, and a full count needs the whole sheet parsed. No row count without a scan.
-  [inferred] Cancelling works between chunks of 2,048 rows, like other table functions. Performance is NOT RUN.
-- **Replacement scan:** `FROM 'x.xlsx'` calls `read_xlsx`; DrivnX should always call it explicitly.
+## XLSX through `read_xlsx` [run unless marked]
+
+- **Options** (`duckdb_functions()`): `header`, `all_varchar`, `ignore_errors`, `range`, `sheet`, `stop_at_empty`,
+  `empty_as_varchar`, `normalize_names`. `normalize_names` lowercases and joins words with `_` (`Total Amount` →
+  `total_amount`).
+- **The path is a glob,** also when passed as a prepared parameter: `read_xlsx('…/we[ir]d.xlsx')` read `weid.xlsx`
+  beside it. DrivnX's `literal_path` fixes it (`we[[]ir]d.xlsx` and `a[*]b.xlsx` read the file of that name).
+- **Sheets.** With no `sheet`, the first *worksheet* is read, even a hidden one: a workbook of chart sheet `Trend`, then
+  hidden `Customers`, then `Orders` read `Customers`. Hidden and very hidden sheets read by name like visible ones. A
+  chart sheet isn't a sheet to it: `sheet = 'Trend'` fails as a wrong name does, `Sheet "Trend" not found in xlsx file
+  "<path>"`, followed by `Did you mean: "Orders"`, so the message holds the path and a sheet name. Names are
+  case-sensitive (`orders` doesn't find `Orders`). There's still no way to list sheets, so DrivnX reads
+  `xl/workbook.xml` itself for AC-01 and AC-28 ([source], unchanged).
+- **Range sniffing without `range`:**
+  - The table may start anywhere: one in `C2` was found.
+  - A title in A1 above a table, then a blank row, gives a one-column range named after the title (`Sales report`)
+    and **no rows**, as reading stops at the blank row.
+  - **Differs from the note:** an empty cell in the header row does *not* cut the table off at the gap. The range
+    spans it (`id`, empty, `total` gave three columns), but the header isn't taken as one, as a cell in it is empty:
+    the names become `A1`, `B1`, `C1`, the header row comes back as data, and the types come from it, so the read
+    failed with `Failed to parse cell 'B2': Could not convert string 'Ann' to DOUBLE`.
+  - Cells right of the range are dropped silently: rows wider than the header lost their extra cells.
+- **`stop_at_empty`:** without `range` it's on, and reading stops at the first row with no cell (1 of 4 rows read).
+  **New:** with a `range` it's off by default, and empty rows inside the range come back as rows of NULLs (the
+  same 6 rows as `stop_at_empty = false`); `stop_at_empty = true` with a range stops again. A row whose only cell
+  holds an empty string doesn't count as empty: it reads as a row of NULLs and reading goes on.
+- **Header detection (MAYBE):** the first row is a header only if every cell in it is a non-empty string. A number in
+  it (`id`, 2024, `name`) makes the names `A1`, `B1`, `C1` (with a `range`: `A`, `B`, `C`) and the row data.
+  `header = true` forces it, naming that column `2024`. Names are trimmed, including a no-break space, and a
+  duplicate becomes `name_1`. A sheet with only a header row reads 0 rows, each column DOUBLE; a sheet with no cells
+  fails with `No rows found in xlsx file`.
+- **Types come from the first data row only:**
+  - number → DOUBLE; string, inline string or error (`#DIV/0!`, `#N/A`) → VARCHAR; boolean cell (`t="b"`) → BOOLEAN;
+    built-in formats 14 and 22 → DATE and TIMESTAMP, 20 → TIME; custom `dd/mm/yyyy` → DATE, `hh:mm:ss` → TIME,
+    custom `0.00` → DOUBLE.
+  - **Differs from the note:** a *string* cell holding `TRUE` or `FALSE` is VARCHAR, not BOOLEAN. Only boolean cells
+    give BOOLEAN.
+  - An empty first cell gives DOUBLE, so text below it fails the read (`Failed to parse cell 'A3': Could not convert
+    string 'text' to DOUBLE`); `empty_as_varchar = true` makes it VARCHAR.
+  - A later cell that doesn't cast fails the whole read, and **the message quotes the cell's value** (`Could not
+    convert string 'Pl4nted secret' to DOUBLE`). Text below a date says `to DOUBLE` too. `ignore_errors = true`
+    makes such a cell NULL, silently.
+  - **New: later cells that do cast are converted silently,** whatever kind of cell they are. In a DOUBLE column a
+    boolean cell reads 1.0 and the text `7` reads 7.0. In a DATE column a plain number reads as a date serial
+    (45300 → 2024-01-09) and a timestamp loses its time. In a BOOLEAN column 0 reads false and the text `yes` reads
+    true. A fraction under a date format (45292.75) reads as the date, its time dropped. A VARCHAR column gets each
+    later cell's stored text: a number as written (`12.0`), a boolean `1`, a date its serial `45292`.
+  - A number keeps only DOUBLE's precision: 123456789012345678 reads 1.2345678901234568e+17.
+- **`all_varchar = true` gives the stored text:** a date `45292`, a timestamp `45292.5`, a time `0.75`, a boolean
+  `1`/`0`, a number as written in the file (`0.30000000000000004`, `1e+21`, `2`), an error `#DIV/0!`.
+  [inferred] So a boolean cell and the number 1, or a date cell and the number 45292, read the same: neither read
+  tells DrivnX what kind of cell a value came from, which AC-04's "the type most of its non-empty cells share" needs
+  for a column mixing dates and numbers, or booleans and 0/1. See Open.
+- **Formulas:** the cached `<v>` is read (`A2+B2` → 3.0, a cached string `pos`); a formula with no cached value reads
+  as NULL. The formula's text is never returned.
+- **Merged cells:** the value is in the top-left cell; the other cells of the merge read NULL.
+- **1904 date system:** not handled. In a workbook with `date1904="1"`, serial 0 (1904-01-01) read 1899-12-30, and
+  43830 (2024-01-01) read 2019-12-31: 1,462 days early, so AC-05 needs DrivnX to read `workbookPr` itself.
+- **Before 1900-03-01** (1900 system): serial 1 read 1899-12-31 and 59 read 1900-02-27, a day before Excel's
+  1900-01-01 and 1900-02-28; 60, Excel's 1900-02-29 that never was, read 1900-02-28; 61 read 1900-03-01, correct.
+- **Rich text and phonetic runs:** runs are joined (`Hello world`); an `rPh` run is left out (`東京`, not its reading).
+- **Limits:** a 40,000-character cell read whole, over Excel's 32,767. Columns and rows beyond Excel's limits weren't
+  tried.
+- **Not readable:**
+  - A file with an OLE header (`D0 CF 11 E0`, as `.xls` and password-protected `.xlsx` start), CSV text named `.xlsx`:
+    `IO Error: Failed to open zip for reading`, with no path in the message itself. Only a made-up OLE header was
+    tried, not a real `.xls` or an encrypted workbook (NOT RUN: there's no tool here to write them).
+  - A ZIP without `[Content_Types].xml`, and a workbook cut short at 300 bytes: `No [Content_Types].xml found in xlsx
+    file`.
+- **Replacement scan:** `SELECT * FROM '<path>.xlsx'` reads it like `read_xlsx`; DrivnX should call `read_xlsx`.
+- **[source], not run here:** cancelling between chunks of 2,048 rows.
+
+## XLSX speed, memory and the decompression limit [run]
+
+Run on 2026-11-28 (DRIVN-65), `linux_amd64`, 8 cores, load average about 1, on a RAM disk. Each read was in a fresh
+process with `SET threads = 1`, through `duckdb_connection` and `load_excel`, killed above 3 GiB resident or after
+300 s (neither happened). Peak memory is the process's peak RSS; loading the extension and running `SELECT 1` peaks
+at 92 MiB. Workbooks were written by streaming with `zipfile`; the scripts were session scratch files.
+
+| Workbook | File | Unpacks to | Read | Time | Peak RSS |
+|---|---|---|---|---|---|
+| 250,000 rows × 6 columns (number, 5,000 names, date, amount, boolean, 50 notes) | 9.1 MB | 56 MB (6×) | first 50 rows | 0.01–0.02 s | 95–97 MiB |
+| | | | first 100,000 rows | 0.36–0.47 s | 97–103 MiB |
+| | | | every row (count, distinct, min, max) | 0.92–0.94 s | 107 MiB |
+| | | | every row, `all_varchar` | 0.92–0.99 s | 102 MiB |
+| 1,000,000 unique 35-character shared strings, a row each | 29.3 MB | 142 MB (5×) | first row | 1.03–1.07 s | 217–219 MiB |
+| | | | first 100,000 rows | 1.25–1.28 s | 218–219 MiB |
+| | | | every row | 2.48–2.50 s | 298–299 MiB |
+| Sheet bomb: identical rows of 3 numbers | 0.9 MB | 315 MB (343×) | every row (5.6 M) | 5.17 s | 102 MiB |
+| | 6.9 MB | 2.36 GB (344×) | first row | 0.01 s | 95 MiB |
+| | | | first 100,000 rows | 0.11 s | 97 MiB |
+| | | | every row (42.2 M) | 41.7–42.2 s | 102 MiB |
+| Shared-strings bomb: identical 1,000-character strings, one used | 1.1 MB | 524 MB (465×) | first row | 2.43 s | 110 MiB |
+| | 5.1 MB | 2.36 GB (466×) | first row | 12.45 s | 168 MiB |
+| The same, every string used by a row | 5.0 MB | 555 MB (111×) | every row (516,000) | 2.86 s | 110 MiB |
+| | 22.6 MB | 2.50 GB (111×) | first row | 11.32 s | 166 MiB |
+| Shared-strings bomb: **unique** 1,000-character strings (990 `x` and a counter), each used | 6.3 MB | 555 MB (88×) | first row | 2.80 s | 654 MiB |
+| | 28.4 MB | 2.51 GB (88×) | first row | 13.73 s | **2,509 MiB** |
+
+What this shows:
+- **A sheet streams:** the first rows of any size of sheet cost the same, and memory stays near 100 MiB, even over a
+  2.36 GB sheet. A big sheet costs time: about 18 s per GB unpacked on one thread. Rows past Excel's 1,048,576 are
+  read (42.2 million here); DuckDB doesn't stop them.
+- **The shared strings table is parsed whole before the first row,** about 5 s per GB unpacked, so a first page
+  waits for all of it. What it holds in memory is its distinct strings [inferred from the two bombs above: 2.3 million
+  identical strings took 74 MiB over the baseline, 516,000 unique ones of the same length 562 MiB]: about 1.1 times
+  the text for long strings, and about 125 MiB per million short ones.
+- **Memory is DuckDB's, and `memory_limit` stops it:** the 555 MB unique-strings bomb with `memory_limit = '64MB'`
+  failed after 0.25 s with `Out of Memory Error: failed to allocate data of size 16.0 MiB (48.0 MiB/61.0 MiB used)`;
+  the 2.51 GB one with `'1GB'` failed after 5.67 s at 1,144 MiB. **Connecting sets no limit:** `duckdb_connection`'s
+  connections use DuckDB's default, 80% of RAM (12.2 GiB here), so the 2.51 GB one ran to 2,509 MiB, pushing about
+  850 MB of this machine into swap, from a 28 MB file. Profile runs set `PROFILE_MEMORY_LIMIT`, 4 GB
+  (`apps/local-api/local_api/profile_jobs.py:64`, ADR 0004), which this one fits under (ADR 0011). The 1-million-string workbook fitted under 64 MB's limit, since
+  its strings total 35 MB.
+- **DuckDB stops none of the bombs by their size or ratio.** Neither the 2 GB nor the 200× rule is in the extension;
+  DrivnX has to apply AC-06's limit itself.
+- **The extension trusts a part's declared size:** a 300 MB sheet whose local and central headers both declare
+  1,000,000 bytes read only that much, then failed with `XML parse error at line 1, column 1003904: no element found`
+  after 0.03 s (the honest copy read all 5,357,142 rows in 5.08 s). Python's `zipfile` refuses the same file with
+  `Bad CRC-32`. [inferred] So a limit on the sizes the ZIP directory declares also limits what the extension unpacks,
+  at least for a sheet (shared strings weren't tried this way). Parts over 2 GiB need ZIP64, which the extension reads.
+- **Real compression ratios:** these generated sheets of random values unpack to 5–6× their size; the bombs to 88–466×.
+  Python's deflate at level 9 reached 466× here; deflate's limit is about 1,032×.
 
 ## Parquet through `read_parquet` [measured unless marked]
 
@@ -197,7 +293,22 @@ Connecting a Parquet file (`sources_api.connect_source`) relies on the facts abo
 
 ## Open
 
-- Every XLSX behaviour above, run against the bundled extension (NOT RUN here).
-- XLSX speed and memory on a large workbook, and how big shared strings behave (spike 1 asks for this).
+- **For DRIVN-60, before DRIVN-66 builds on it** (found 2026-11-28; the spec is unchanged):
+  - AC-04's majority rule counts each column's cells by kind, but `read_xlsx` can't say what kind of cell a value
+    came from: a typed read converts every cell that casts (a number into a date, 0 or `yes` into a boolean), and
+    `all_varchar` gives a date cell and a number the same text. Which cells count as not fitting, and how DrivnX
+    learns a cell's kind, needs deciding.
+  - Whether a column of *string* cells `TRUE`/`FALSE` is a boolean column (AC-04), as a CSV's would be, since the
+    extension types only boolean cells as BOOLEAN.
+  - A header with an empty cell isn't detected and isn't cut at the gap, so such a sheet opens with the names `A1`,
+    `B1`, … and its header as data, for the user to correct (AC-03).
+  - A corrected range (AC-03) reads its empty rows as rows of NULLs, so they would count as rows.
+- A real `.xls` and a real password-protected `.xlsx` (only a made-up OLE header was tried).
+- XLSX on macOS and Windows (CI runs the load; the behaviours above were run on Linux only).
+- **For DRIVN-60 AC-06, from the measurements** (the spec is unchanged): neither of its limits catches the 555 MB
+  unique-strings bomb (88×, under 2 GB), which took 654 MiB from a 6.3 MB file. A `memory_limit` on the connection
+  that reads a workbook would bound memory whatever the ratio; which limit, and the message when it's hit, need
+  deciding. A sheet under both limits can still take about 18 s a GB to read in full.
+- XLSX speed on a cold disk, on macOS and Windows, and with several threads (measured on one, on a RAM disk).
 - Whether a Parquet read with `utf8_validation = 'strict'` quotes the bad value in its message.
 - Parquet timings on a cold disk (measured here with the file just written).
