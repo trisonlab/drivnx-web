@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+from artifacts.sources import StoredSheet, StoredXlsxSource, add_xlsx_source
 from artifacts.workspace import open_workspace
 from fastapi.testclient import TestClient
 
@@ -556,3 +557,47 @@ def test_a_workbook_with_no_sheets_with_cells_is_refused(
     path = workbook(tmp_path / "charts.xlsx", sheets)
 
     assert refused(client, path) == "This workbook has no sheets with cells to read."
+
+
+def test_connecting_a_workbook_again_opens_it_with_its_sheets_and_choice(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # DRIVN-60/AC-26: the source as it was saved, never read again. As for a CSV, reading it
+    # again could fail or change what was reviewed (DRIVN-8).
+    path = sales(tmp_path)
+    first = client.post("/api/sources", json={"path": str(path)}).json()
+    chosen = client.put(
+        f"/api/sources/{first['id']}/sheets",
+        json={"sheet_ids": [sheet["id"] for sheet in first["sheets"]]},
+    ).json()
+    # Neither a workbook nor text now, so reading it again could only be refused.
+    path.write_bytes(bytes(range(256)) * 4)
+
+    # The same file, written another way.
+    again = client.post("/api/sources", json={"path": str(path.parent / ".." / "data" / path.name)})
+
+    assert again.status_code == 200, again.text
+    assert again.json() == chosen
+    assert [(sheet["name"], sheet["chosen"]) for sheet in again.json()["sheets"]] == [
+        ("Orders", True),
+        ("Customers", True),
+    ]
+    assert client.get("/api/sources").json() == [chosen]
+
+
+def test_saving_the_same_workbook_twice_keeps_the_first(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # DRIVN-60/AC-26: two requests can both list the sheets before either saves.
+    path = sales(tmp_path)
+    first = client.post("/api/sources", json={"path": str(path)}).json()
+    duplicate = StoredXlsxSource(
+        id="another-id",
+        path=path,
+        size_bytes=1,
+        modified_at="2020-01-01T00:00:00+00:00",
+        sheets=(StoredSheet("another-sheet", "Elsewhere", hidden=False, chosen=True),),
+    )
+
+    assert add_xlsx_source(client.app.state.workspace.engine, duplicate) is False
+    assert client.get("/api/sources").json() == [first]
