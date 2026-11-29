@@ -538,3 +538,21 @@ def test_the_unpack_limit_refuses_only_more_than_2_gb(
     declaring(path, "xl/workbook.xml", 2 * 1024**3 - others + over)
 
     assert refused(client, path) == reason
+
+
+@pytest.mark.parametrize(
+    "sheets",
+    [
+        # Only chart sheets, which hold no cells,
+        [("Trend", "chartsheet", None), ("Share", "chartsheet", "hidden")],
+        # or no sheet at all.
+        [],
+    ],
+)
+def test_a_workbook_with_no_sheets_with_cells_is_refused(
+    client: TestClient, tmp_path: Path, sheets: list[tuple[str, str, str | None]]
+) -> None:
+    # DRIVN-60/AC-28
+    path = workbook(tmp_path / "charts.xlsx", sheets)
+
+    assert refused(client, path) == "This workbook has no sheets with cells to read."

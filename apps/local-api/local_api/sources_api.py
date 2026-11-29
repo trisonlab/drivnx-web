@@ -87,6 +87,8 @@ PASSWORD_PROTECTED = (
     " password, then connect that."
 )
 NOT_A_WORKBOOK = "This file isn't an Excel workbook, so it can't be read as one."
+# Only chart sheets, or none: nothing to choose, preview or profile (DRIVN-60 AC-28).
+NO_WORKSHEETS = "This workbook has no sheets with cells to read."
 ONLY_A_WORKBOOK = "Only a workbook has sheets."
 NOT_A_SHEET = "Some of these aren't sheets of this workbook."
 NO_FILE_SETTINGS = "A database has no file settings."
@@ -453,6 +455,8 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
             raise _refuse(NOT_A_WORKBOOK) from None
         except TooLargeToUnpack as error:
             raise _refuse(str(error)) from None
+        if not sheets:
+            raise _refuse(NO_WORKSHEETS)
         stat = path.stat()
         chosen = first_chosen(sheets)
         source = StoredXlsxSource(
