@@ -1,4 +1,5 @@
-"""Connecting an XLSX workbook, listing and choosing its sheets, DRIVN-60 AC-01 (DRIVN-66)."""
+"""Connecting an XLSX workbook, listing and choosing its sheets, DRIVN-60 AC-01, AC-02, AC-06, AC-26,
+AC-28, AC-29 (DRIVN-66)."""
 
 import sqlite3
 import struct
@@ -601,3 +602,34 @@ def test_saving_the_same_workbook_twice_keeps_the_first(
 
     assert add_xlsx_source(client.app.state.workspace.engine, duplicate) is False
     assert client.get("/api/sources").json() == [first]
+
+
+def test_a_workbook_named_csv_is_read_as_a_workbook(client: TestClient, tmp_path: Path) -> None:
+    # DRIVN-60/AC-29: what the file is, not what it's called. The source says which it was.
+    named_csv = sales(tmp_path).rename(tmp_path / "data" / "orders.csv")
+
+    response = client.post("/api/sources", json={"path": str(named_csv)})
+
+    assert response.status_code == 201, response.text
+    source = response.json()
+    assert (source["kind"], source["name"]) == ("xlsx", "orders.csv")
+    assert [(sheet["name"], sheet["hidden"]) for sheet in source["sheets"]] == [
+        ("Orders", False),
+        ("Customers", True),
+    ]
+
+
+def test_csv_text_named_xlsx_is_read_as_a_csv(client: TestClient, tmp_path: Path) -> None:
+    # DRIVN-60/AC-29
+    path = tmp_path / "sales.xlsx"
+    path.write_text("id,amount\n1,10.5\n2,7\n", encoding="utf-8", newline="")
+
+    response = client.post("/api/sources", json={"path": str(path)})
+
+    assert response.status_code == 201, response.text
+    source = response.json()
+    assert (source["kind"], source["name"]) == ("csv", "sales.xlsx")
+    assert source["columns"] == [
+        {"name": "id", "physical_type": "BIGINT", "normalised_type": "integer"},
+        {"name": "amount", "physical_type": "DOUBLE", "normalised_type": "number"},
+    ]
