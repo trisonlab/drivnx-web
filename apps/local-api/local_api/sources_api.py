@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 import duckdb
 from artifacts.profiles import RunInProgress
 from artifacts.sources import (
+    NotChoosable,
     StoredField,
     StoredParquetSource,
     StoredPostgresSource,
@@ -24,6 +25,7 @@ from artifacts.sources import (
     find_source_by_path,
     list_sources,
     save_corrected_settings,
+    save_selection,
 )
 from artifacts.workspace import Workspace
 from connectors.csv_files import (
@@ -52,7 +54,7 @@ from connectors.parquet_files import (
 )
 from connectors.parquet_files import read_page as read_parquet_page
 from fastapi import APIRouter, HTTPException, Query, Response
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from local_api.pages import (
     DEFAULT_PAGE_ROWS,
@@ -73,6 +75,8 @@ RUN_ON_THIS_FILE = (
 ONE_OBJECT_AT_A_TIME = "A database is previewed one chosen object at a time."
 # And a workbook's are a chosen sheet's (DRIVN-67).
 ONE_SHEET_AT_A_TIME = "A workbook is previewed one chosen sheet at a time."
+ONLY_A_WORKBOOK = "Only a workbook has sheets."
+NOT_A_SHEET = "Some of these aren't sheets of this workbook."
 NO_FILE_SETTINGS = "A database has no file settings."
 NO_PARQUET_SETTINGS = "A Parquet file has no file settings."
 NO_WORKBOOK_SETTINGS = "A workbook has no file settings."
@@ -119,6 +123,16 @@ class SourceResponse(BaseModel):
     modified_at: str
     available: bool
     columns: list[ColumnResponse]
+
+
+class SheetsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # The chosen sheets' ids, as the source listed them. An empty list chooses none.
+    sheet_ids: Annotated[
+        list[Annotated[str, StringConstraints(min_length=1, max_length=64)]],
+        Field(max_length=100_000),
+    ]
 
 
 class ParquetSourceResponse(BaseModel):
@@ -430,6 +444,22 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
             assert existing is not None
             return _file_response(existing)
         return _xlsx_response(source)
+
+    @router.put("/{source_id}/sheets")
+    def choose_sheets(source_id: str, body: SheetsRequest) -> XlsxSourceResponse:
+        """Choose exactly these sheets of a workbook to preview and profile (DRIVN-60 AC-02)."""
+        source = find_source(workspace.engine, source_id)
+        if source is None:
+            raise HTTPException(status_code=404, detail="There's no such source.")
+        if not isinstance(source, StoredXlsxSource):
+            raise cannot_read(ONLY_A_WORKBOOK)
+        try:
+            save_selection(workspace.engine, source_id, frozenset(body.sheet_ids))
+        except NotChoosable:
+            raise HTTPException(status_code=422, detail=NOT_A_SHEET) from None
+        chosen = find_source(workspace.engine, source_id)
+        assert isinstance(chosen, StoredXlsxSource)
+        return _xlsx_response(chosen)
 
     @router.put("/{source_id}/settings")
     def save_settings(source_id: str, body: SettingsRequest) -> SourceResponse:

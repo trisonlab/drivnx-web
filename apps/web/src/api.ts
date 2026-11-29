@@ -319,6 +319,16 @@ export async function saveSelection(sourceId: string, objectIds: string[]): Prom
   return connectedFrom(response);
 }
 
+/** Choose exactly these sheets of a workbook to preview and profile (DRIVN-60 AC-02). A refusal says why. */
+export async function chooseSheets(sourceId: string, sheetIds: string[]): Promise<XlsxSource> {
+  const response = await fetch(`${SOURCES_PATH}/${sourceId}/sheets`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sheet_ids: sheetIds }),
+  });
+  return connectedFrom(response);
+}
+
 export type Cell = { value: string | null; cut: boolean };
 
 export type RowsPage = {

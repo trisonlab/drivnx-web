@@ -846,7 +846,12 @@ def save_selection(engine: Engine, source_id: str, object_ids: frozenset[str]) -
     """
     with write_transaction(engine) as connection:
         current = connection.execute(text(_SELECT_OBJECTS), {"source_id": source_id}).all()
-        if not object_ids <= {row.id for row in current if row.readable and row.populated}:
+        choosable = {
+            row.id
+            for row in current
+            if row.object_kind == "sheet" or (row.readable and row.populated)
+        }
+        if not object_ids <= choosable:
             raise NotChoosable
         if not current:
             return

@@ -9,6 +9,10 @@ import pytest
 from artifacts.workspace import open_workspace
 from fastapi.testclient import TestClient
 
+from ..conftest import StartDrivnX
+from .test_credential_store import NO_STORE
+from .test_session import sign_in
+
 MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 RELATIONSHIPS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 PACKAGE_RELATIONSHIPS = "http://schemas.openxmlformats.org/package/2006/relationships"
@@ -195,3 +199,69 @@ def test_a_workbook_isnt_profiled_until_its_sheets_can_be(
     assert response.status_code == 409, response.text
     assert response.json()["detail"] == "Profiling a workbook isn't available yet."
     assert client.get("/api/profile-runs").json() == []
+
+
+def test_chosen_sheets_stay_chosen_after_a_restart(
+    start_drivnx: StartDrivnX, tmp_path: Path
+) -> None:
+    # DRIVN-60/AC-02: the choice is kept in the workspace, so a new process sees it.
+    path, directory = sales(tmp_path), tmp_path / "workspace"
+    before = start_drivnx("--no-browser", env=NO_STORE, workspace=directory)
+    first = sign_in(before.wait_for_launch())
+    source = first.post("/api/sources", json={"path": str(path)}).json()
+    saved = first.put(
+        f"/api/sources/{source['id']}/sheets",
+        json={"sheet_ids": [sheet["id"] for sheet in source["sheets"]]},
+    )
+    assert saved.status_code == 200, saved.text
+    before.process.terminate()
+    before.process.wait(timeout=30)
+
+    restarted = start_drivnx("--no-browser", env=NO_STORE, workspace=directory)
+    after = sign_in(restarted.wait_for_launch())
+    (listed,) = after.get("/api/sources").json()
+
+    assert [(sheet["name"], sheet["chosen"]) for sheet in listed["sheets"]] == [
+        ("Orders", True),
+        ("Customers", True),
+    ]
+
+
+def test_choosing_a_sheet_of_another_workbook_is_refused_and_changes_nothing(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # DRIVN-60/AC-02: only this workbook's own sheets can be chosen.
+    source = client.post("/api/sources", json={"path": str(sales(tmp_path))}).json()
+    other = client.post(
+        "/api/sources",
+        json={"path": str(workbook(tmp_path / "other.xlsx", [("Orders", "worksheet", None)]))},
+    ).json()
+    (elsewhere,) = other["sheets"]
+
+    response = client.put(
+        f"/api/sources/{source['id']}/sheets", json={"sheet_ids": [elsewhere["id"]]}
+    )
+
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"] == "Some of these aren't sheets of this workbook."
+    assert client.get("/api/sources").json() == [source, other]
+
+
+def test_only_a_workbook_has_sheets_to_choose(client: TestClient, tmp_path: Path) -> None:
+    # DRIVN-60/AC-02: the store accepts an empty choice, so only the source's kind can refuse it.
+    path = tmp_path / "orders.csv"
+    path.write_text("id\n1\n")
+    source = client.post("/api/sources", json={"path": str(path)}).json()
+
+    response = client.put(f"/api/sources/{source['id']}/sheets", json={"sheet_ids": []})
+
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"] == "Only a workbook has sheets."
+
+
+def test_choosing_the_sheets_of_no_source_finds_nothing(client: TestClient) -> None:
+    # DRIVN-60/AC-02
+    response = client.put("/api/sources/missing/sheets", json={"sheet_ids": []})
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "There's no such source."

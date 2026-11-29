@@ -91,7 +91,7 @@ export function Shell({ workspace }: { workspace: Workspace }) {
         )}
         {chosen?.kind === "xlsx" && (
           // A chosen sheet's rows are previewed in its own details (DRIVN-67).
-          <XlsxDetails source={chosen} />
+          <XlsxDetails key={chosen.id} source={chosen} />
         )}
         {chosen && chosen.kind !== "postgres" && chosen.kind !== "parquet" && chosen.kind !== "xlsx" && (
           <>
