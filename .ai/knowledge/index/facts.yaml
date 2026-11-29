@@ -1,5 +1,5 @@
 schema: ai-skill-os/knowledge-facts/v1
-updated_at: '2026-11-28T03:50:48+00:00'
+updated_at: '2026-11-29T03:32:28+00:00'
 facts:
 - id: api:openapi
   status: INFERRED
@@ -35,7 +35,7 @@ facts:
   status: CONFIRMED
   evidence: pyproject.toml
   detail: dependency 'postgresql'
-  sha256: 44e6c51efc357b05bccb13ace5dd1da37ab07d5858303c7cc8492d621368d91b
+  sha256: c71c2ef5b8bce6cf8543d68821b1d79e42f9a92890f05e8787616ccd33f52612
   source: detector
   planned_in: ../drivnx-docs/docs/DrivnX_Phase1_Development_Direction.md:52
 - id: database:sql
@@ -47,7 +47,7 @@ facts:
   status: CONFIRMED
   evidence: pyproject.toml
   detail: dependency 'fastapi'
-  sha256: 44e6c51efc357b05bccb13ace5dd1da37ab07d5858303c7cc8492d621368d91b
+  sha256: c71c2ef5b8bce6cf8543d68821b1d79e42f9a92890f05e8787616ccd33f52612
   source: detector
   planned_in: ../drivnx-docs/docs/DrivnX_Phase1_Development_Direction.md:155
 - id: framework:react
@@ -65,7 +65,7 @@ facts:
 - id: language:python
   status: CONFIRMED
   evidence: hatch_build.py
-  sha256: c14da9b93d0e509993defcb1221d630d6872b22e7eee7daf0c07101e988e7c5b
+  sha256: 8cbc9ea6be7403bf243fc39d5cec3ac09112ad80f4f4783ae791f0d0c5cbb2d3
   source: detector
   planned_in: ../drivnx-docs/docs/DrivnX_Phase1_Development_Direction.md:51
 - id: language:typescript
@@ -78,7 +78,7 @@ facts:
   status: CONFIRMED
   evidence: pyproject.toml
   detail: dependency 'sqlalchemy'
-  sha256: 44e6c51efc357b05bccb13ace5dd1da37ab07d5858303c7cc8492d621368d91b
+  sha256: c71c2ef5b8bce6cf8543d68821b1d79e42f9a92890f05e8787616ccd33f52612
   source: detector
 - id: pm:pnpm
   status: CONFIRMED
@@ -94,7 +94,7 @@ facts:
   status: CONFIRMED
   evidence: pyproject.toml
   detail: dependency 'pytest'
-  sha256: 44e6c51efc357b05bccb13ace5dd1da37ab07d5858303c7cc8492d621368d91b
+  sha256: c71c2ef5b8bce6cf8543d68821b1d79e42f9a92890f05e8787616ccd33f52612
   source: detector
 - id: testing:vitest
   status: CONFIRMED
