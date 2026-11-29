@@ -6,7 +6,7 @@ feature_revision: 1
 stories: [US-01]
 criteria: [AC-01, AC-02, AC-06, AC-26, AC-28, AC-29]
 blocked_by: [DRIVN-61, DRIVN-65]
-state: blocked
+state: in-progress
 external_key: DRIVN-66
 status: CONFIRMED
 ---

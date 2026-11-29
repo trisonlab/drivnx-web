@@ -8,6 +8,7 @@ import { PostgresDetails } from "./PostgresDetails";
 import { Preview } from "./Preview";
 import { ProfileTab, profileStatus, useProfileRuns } from "./ProfileTab";
 import { SourceDetails } from "./SourceDetails";
+import { XlsxDetails } from "./XlsxDetails";
 
 const NOT_AVAILABLE = "Not available yet";
 const TABS = ["Overview", "Profile", "Dictionary", "Contract"];
@@ -88,7 +89,11 @@ export function Shell({ workspace }: { workspace: Workspace }) {
             <Preview key={chosen.id} sourceId={chosen.id} />
           </>
         )}
-        {chosen && chosen.kind !== "postgres" && chosen.kind !== "parquet" && (
+        {chosen?.kind === "xlsx" && (
+          // A chosen sheet's rows are previewed in its own details (DRIVN-67).
+          <XlsxDetails source={chosen} />
+        )}
+        {chosen && chosen.kind !== "postgres" && chosen.kind !== "parquet" && chosen.kind !== "xlsx" && (
           <>
             <SourceDetails source={chosen} />
             <Preview

@@ -1,6 +1,9 @@
 """XLSX through DuckDB's `excel` extension, which the wheel carries, as it does PostgreSQL's (ADR 0006)."""
 
+import zipfile
+from dataclasses import dataclass
 from pathlib import Path
+from xml.etree import ElementTree
 
 import duckdb
 
@@ -27,6 +30,43 @@ class ExcelUnavailable(Exception):
 def is_workbook(path: Path) -> bool:
     with path.open("rb") as file:
         return file.read(len(ZIP_MAGIC)) == ZIP_MAGIC
+
+
+@dataclass(frozen=True)
+class Sheet:
+    name: str
+    hidden: bool
+
+
+def _local(tag: str) -> str:
+    # Transitional and Strict OOXML name the same elements in different namespaces.
+    return tag.rpartition("}")[2]
+
+
+def list_sheets(path: Path) -> tuple[Sheet, ...]:
+    """The workbook's worksheets in workbook order, from `xl/workbook.xml`, as DuckDB's reader
+    can't list them. A chart sheet holds no cells, so it isn't one. `ElementTree` never fetches
+    an external entity, and expat limits how far entities expand."""
+    with zipfile.ZipFile(path) as archive:
+        workbook = ElementTree.fromstring(archive.read("xl/workbook.xml"))
+        relationships = ElementTree.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
+    kinds = {
+        relationship.get("Id"): relationship.get("Type", "").rpartition("/")[2]
+        for relationship in relationships
+        if _local(relationship.tag) == "Relationship"
+    }
+    sheets = []
+    for entry in workbook.iter():
+        if _local(entry.tag) != "sheet":
+            continue
+        target = next(
+            (value for key, value in entry.attrib.items() if _local(key) == "id"), None
+        )
+        if kinds.get(target) == "worksheet":
+            sheets.append(
+                Sheet(entry.get("name"), entry.get("state") in ("hidden", "veryHidden"))
+            )
+    return tuple(sheets)
 
 
 def extension_file(platform: str) -> Path | None:

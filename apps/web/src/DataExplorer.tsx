@@ -89,9 +89,11 @@ export function DataExplorer({ sources, loadFailed, chosenId, onChoose }: Props)
               <>
                 {!source.available && <p className="unavailable">Unavailable</p>}
                 <ul className="column-list">
-                  {source.columns.map((column) => (
-                    <li key={column.name}>{column.name}</li>
-                  ))}
+                  {source.kind === "xlsx"
+                    ? source.sheets.map((sheet) => (
+                        <li key={sheet.id}>{sheet.hidden ? `${sheet.name} (hidden)` : sheet.name}</li>
+                      ))
+                    : source.columns.map((column) => <li key={column.name}>{column.name}</li>)}
                 </ul>
               </>
             )}

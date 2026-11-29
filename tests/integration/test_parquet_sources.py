@@ -423,7 +423,7 @@ def test_a_workspace_goes_back_to_0009_with_its_csv_and_database_sources(
         connection.close()
 
     open_workspace(directory).close()
-    assert read_revision(database) == "0010"
+    assert read_revision(database) == "0011"
     assert source_rows(database) == expected
 
 
@@ -438,7 +438,7 @@ def test_a_workspace_with_a_parquet_source_stays_at_0010(
     with pytest.raises(RuntimeError, match="stays at 0010"):
         downgrade_to_0009(database)
 
-    assert read_revision(database) == "0010"
+    assert read_revision(database) == "0011"
     assert source_rows(database) == expected
 
 

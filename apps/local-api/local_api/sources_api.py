@@ -1,4 +1,4 @@
-"""`/api/sources`: connecting a CSV or Parquet file by its path, and listing what is connected."""
+"""`/api/sources`: connecting a CSV, XLSX or Parquet file by its path, and listing what is connected."""
 
 import os
 import re
@@ -14,9 +14,12 @@ from artifacts.sources import (
     StoredField,
     StoredParquetSource,
     StoredPostgresSource,
+    StoredSheet,
     StoredSource,
+    StoredXlsxSource,
     add_csv_source,
     add_parquet_source,
+    add_xlsx_source,
     find_source,
     find_source_by_path,
     list_sources,
@@ -33,7 +36,14 @@ from connectors.csv_files import (
     read_page,
     scan_csv,
 )
-from connectors.excel import READER_DAMAGED, ExcelUnavailable, is_workbook, load_excel
+from connectors.excel import (
+    READER_DAMAGED,
+    ExcelUnavailable,
+    Sheet,
+    is_workbook,
+    list_sheets,
+    load_excel,
+)
 from connectors.parquet_files import (
     NOT_PARQUET,
     ParquetError,
@@ -61,8 +71,11 @@ RUN_ON_THIS_FILE = (
 )
 # A database's rows are a chosen object's, at /api/sources/{id}/objects/{object_id}/rows (DRIVN-50).
 ONE_OBJECT_AT_A_TIME = "A database is previewed one chosen object at a time."
+# And a workbook's are a chosen sheet's (DRIVN-67).
+ONE_SHEET_AT_A_TIME = "A workbook is previewed one chosen sheet at a time."
 NO_FILE_SETTINGS = "A database has no file settings."
 NO_PARQUET_SETTINGS = "A Parquet file has no file settings."
+NO_WORKBOOK_SETTINGS = "A workbook has no file settings."
 
 
 def _no_nul(value: str) -> str:
@@ -122,6 +135,28 @@ class ParquetSourceResponse(BaseModel):
     columns: list[ColumnResponse]
 
 
+class SheetResponse(BaseModel):
+    id: str
+    name: str
+    hidden: bool
+    chosen: bool
+
+
+class XlsxSourceResponse(BaseModel):
+    id: str
+    kind: Literal["xlsx"] = "xlsx"
+    name: str
+    path: str
+    size_bytes: int
+    modified_at: str
+    available: bool
+    # In workbook order. A chart sheet holds no cells, so it isn't listed (AC-01).
+    sheets: list[SheetResponse]
+
+
+FileSourceResponse = SourceResponse | ParquetSourceResponse | XlsxSourceResponse
+
+
 def is_available(path: Path) -> bool:
     try:
         return path.is_file()
@@ -157,12 +192,34 @@ def _parquet_response(source: StoredParquetSource) -> ParquetSourceResponse:
     )
 
 
+def _xlsx_response(source: StoredXlsxSource) -> XlsxSourceResponse:
+    return XlsxSourceResponse(
+        id=source.id,
+        name=source.path.name,
+        path=str(source.path),
+        size_bytes=source.size_bytes,
+        modified_at=source.modified_at,
+        available=is_available(source.path),
+        sheets=[
+            SheetResponse(id=sheet.id, name=sheet.name, hidden=sheet.hidden, chosen=sheet.chosen)
+            for sheet in source.sheets
+        ],
+    )
+
+
 def _file_response(
-    source: StoredSource | StoredParquetSource,
-) -> SourceResponse | ParquetSourceResponse:
+    source: StoredSource | StoredParquetSource | StoredXlsxSource,
+) -> FileSourceResponse:
+    if isinstance(source, StoredXlsxSource):
+        return _xlsx_response(source)
     if isinstance(source, StoredParquetSource):
         return _parquet_response(source)
     return _response(source)
+
+
+def first_chosen(sheets: tuple[Sheet, ...]) -> int:
+    """The first visible sheet starts chosen, or the first sheet when every one is hidden."""
+    return next((index for index, sheet in enumerate(sheets) if not sheet.hidden), 0)
 
 
 def _response(source: StoredSource) -> SourceResponse:
@@ -254,9 +311,7 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
     router = APIRouter(prefix="/api/sources")
 
     @router.get("")
-    def get_sources() -> list[
-        SourceResponse | ParquetSourceResponse | PostgresSourceResponse
-    ]:
+    def get_sources() -> list[FileSourceResponse | PostgresSourceResponse]:
         return [
             postgres_response(source, kept)
             if isinstance(source, StoredPostgresSource)
@@ -265,9 +320,7 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
         ]
 
     @router.post("", status_code=201)
-    def connect_source(
-        body: SourceRequest, response: Response
-    ) -> SourceResponse | ParquetSourceResponse:
+    def connect_source(body: SourceRequest, response: Response) -> FileSourceResponse:
         path = _readable_file(body.path)
         existing = find_source_by_path(workspace.engine, path)
         if existing is not None:
@@ -291,6 +344,7 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
                     # A bundled file DuckDB refuses, or a folder DrivnX can't search. Either
                     # error's text names the file's path.
                     raise _refuse(READER_DAMAGED) from None
+            return _connect_xlsx(path, response)
         try:
             scan = scan_csv(path, workspace.temp_directory)
             stat = path.stat()
@@ -355,6 +409,28 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
             return _file_response(existing)
         return _parquet_response(source)
 
+    def _connect_xlsx(path: Path, response: Response) -> XlsxSourceResponse:
+        sheets = list_sheets(path)
+        stat = path.stat()
+        chosen = first_chosen(sheets)
+        source = StoredXlsxSource(
+            id=uuid.uuid4().hex,
+            path=path,
+            size_bytes=stat.st_size,
+            modified_at=modified_at(stat),
+            sheets=tuple(
+                StoredSheet(uuid.uuid4().hex, sheet.name, sheet.hidden, index == chosen)
+                for index, sheet in enumerate(sheets)
+            ),
+        )
+        if not add_xlsx_source(workspace.engine, source):
+            # Someone connected the same path while this one was being read.
+            response.status_code = 200
+            existing = find_source_by_path(workspace.engine, path)
+            assert existing is not None
+            return _file_response(existing)
+        return _xlsx_response(source)
+
     @router.put("/{source_id}/settings")
     def save_settings(source_id: str, body: SettingsRequest) -> SourceResponse:
         source = find_source(workspace.engine, source_id)
@@ -364,6 +440,8 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
             raise cannot_read(NO_FILE_SETTINGS)
         if isinstance(source, StoredParquetSource):
             raise cannot_read(NO_PARQUET_SETTINGS)
+        if isinstance(source, StoredXlsxSource):
+            raise cannot_read(NO_WORKBOOK_SETTINGS)
         if not is_available(source.path):
             raise cannot_read(
                 "DrivnX can't find this file. It may have moved or been deleted."
@@ -418,6 +496,8 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
             raise HTTPException(status_code=404, detail="There's no such source.")
         if isinstance(source, StoredPostgresSource):
             raise cannot_read(ONE_OBJECT_AT_A_TIME)
+        if isinstance(source, StoredXlsxSource):
+            raise cannot_read(ONE_SHEET_AT_A_TIME)
         if not is_available(source.path):
             raise cannot_read(
                 "DrivnX can't find this file. It may have moved or been deleted."
