@@ -19,7 +19,7 @@ Close a branch deliberately: verified, current with its base, integrated the way
 ## Procedure
 1. **Verify fresh** (`verification`): run the project's checks on the branch as it is now. Do not finish a red branch.
 2. **Review the branch as a whole**: `git log <base>..HEAD` and `git diff <base>...HEAD`. Remove leftovers (debug code, stray files); make sure every commit belongs here.
-3. **Update from the base**: fetch, then rebase (private branch) or merge the base in (shared branch); resolve conflicts carefully, re-run the checks.
+3. **Update from the base**: fetch, then rebase (private branch, never pushed) or merge the base in (shared or already pushed: rebasing it would need a force-push); resolve conflicts carefully, re-run the checks.
 4. **Tidy history only where safe**: squash fix-up commits on a private branch if the project prefers that; never rewrite history others have pulled.
 5. **Offer the options and let the user choose**: merge locally (fast-forward or merge commit per project convention), push and open a pull request (description via `delivery`), or keep the branch as is. Push, merge into shared branches and delete remote branches only on explicit request.
 6. **Clean up after integration**: delete the merged local branch (`git branch -d`, never `-D` without asking), remove its worktree (`worktrees`), and report the final state.

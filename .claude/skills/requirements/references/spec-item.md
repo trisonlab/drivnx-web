@@ -19,6 +19,7 @@ approved_revision: null       # = revision once approved; reset to null by the n
 approval_evidence: null       # who approved, when, where ("user approved revision 2 in chat, 2026-09-10")
 updated: "2026-10-07"
 epic: ACME-EP-launch          # optional
+external_key: null            # the tracker item's key (e.g. DRIVN-9) once it exists; see "Trackers" below
 related: []
 status: CONFIRMED             # knowledge status: authored by people, so CONFIRMED without `evidence:`
 ---
@@ -78,6 +79,18 @@ status: CONFIRMED
 - [ ] AC-01 (US-01): ...
 ## Expected evidence
 ```
+
+## Trackers
+
+When the instruction file lists a tracker under **Integrations** (manifest `integrations.tracker`), a feature or
+epic also gets a tracker item, and its key goes in `external_key`. The rules there decide the ID:
+- `ids: tickets` (the default): features and epics keep their permanent IDs; only tickets are named by the key.
+- `ids: all`: features and epics are named by their key too (`id: BSD-3`, file `BSD-3.md`, criteria `BSD-3/AC-01`).
+  Create the item first, then the file. While the tracker is not reachable, keep the item as a draft with a
+  provisional ID and say so; it is renamed once, when its key exists, before anything links to it.
+- `ids: mirror`: files keep their own IDs, and the key is only recorded.
+
+The repo stays the source of truth: approval, revisions and criteria live in the file, never only in the tracker.
 
 ## Links from code
 

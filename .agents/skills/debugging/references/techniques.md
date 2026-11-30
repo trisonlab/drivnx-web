@@ -27,6 +27,17 @@ timeout that fails with a clear message. Call the getter inside the loop so data
 only right when the behaviour under test *is* timing (debounce, ticks); then first wait for the triggering
 condition, derive the delay from the known interval, and comment why.
 
+**Assert on what ended the wait, not on a second look.** A loop that waits until "the query is active" and then
+asks the server again can see a different state the second time (a scan between chunks, a connection between
+retries). Return the observation that satisfied the wait and assert on that. Likewise, a test step that leaves
+work running on a shared server (a slow query, an open session) must end it, or the next test's wait matches the
+leftover instead of its own.
+
+**Platform-only failures.** When it fails on one OS or CI runner only and never locally, reproduce on that runner
+(see `ci-cd`: a throwaway draft PR repeating the test) before theorising. Measure the rate on each platform; a
+difference in rate is a clue to what the platforms do differently (a refused vs an accepted connection, a
+keychain prompt, path or line-ending rules).
+
 ## Defense in depth, after the root cause is fixed
 One check where the bug was found can be bypassed by another code path, a refactor or a mock. When invalid data
 caused the bug, consider validating at each layer it crosses: the entry point (reject obviously bad input), the

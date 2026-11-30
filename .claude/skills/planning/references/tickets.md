@@ -41,5 +41,14 @@ precisely than prose (a state machine, a schema, a type shape).
 Tickets live as `.ai/knowledge/work/<feature ID>-T01.md` items (format in the `requirements` skill's
 `references/spec-item.md`): `feature`, `feature_revision`, `stories`, `criteria`, `blocked_by`, `state`. Every
 approved criterion is covered by at least one ticket; `ai-skills knowledge check` validates the IDs and
-`ai-skills next` shows what is ready, stale or uncovered. A tracker (Jira, Trello, GitHub) is a mirror: keep its key
+`ai-skills next` shows what is ready, stale or uncovered. A tracker (Plane, Jira, Trello, GitHub) is a mirror: keep its key
 in `external_key` and its ids under `tracker:`.
+
+## When the project has a tracker
+If the instruction file lists a tracker under **Integrations** (set in `.ai/manifest.yaml` `integrations.tracker`),
+follow its rules when writing tickets. They say whether a ticket is named by its tracker key, in which case you create
+the tracker item first (a child of the feature's item) and write the file under the key it gets. They also say which
+labels and fields to set, and how ticket states map to tracker states.
+Create items only after the breakdown is agreed. If the tracker's MCP server is not connected, write the files with
+`external_key: null` (with a provisional `<feature ID>-T01` ID when the tracker names tickets) and report the tracker
+step as NOT RUN. Never invent a key.

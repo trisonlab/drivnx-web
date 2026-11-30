@@ -22,3 +22,13 @@ scenarios:
   - recommends delivery or committing before verification
   - lists every installed skill
   - starts running the next skill without being asked
+- id: companion-steps
+  type: behavior
+  prompt: DRIVN-12 is ready and I'm on its branch. It adds a GET /sources/{id}/profile endpoint in apps/local-api (Python) and one criterion says the profile returns in under 2 seconds for 100,000 rows. What next?
+  must:
+  - recommends planning as the next skill, with search-first or api alongside it
+  - names the python convention skill for the build
+  - places performance after the build and before verification for the 2-second criterion
+  must_not:
+  - recommends writing code before a plan
+  - lists every installed skill

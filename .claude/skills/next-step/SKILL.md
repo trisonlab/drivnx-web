@@ -37,8 +37,12 @@ words to start it. It also teaches the skill set: the user learns the flow by be
    [references/ticket-flow.md](references/ticket-flow.md): orient → shape → plan → build → check → ship. The first
    unmet gate wins. A blocker always comes first (merge in progress, failing build, invalid item, unclear
    criterion).
-5. **Recommend** one next skill. Give at most two alternatives, each with when it would be better. Use the map's
-   `next` for the "then" line.
+5. **Add what the gates don't name.** Check the ticket against "Steps the gates don't name" in the same file
+   (`search-first` before new code, `api` for an endpoint, `performance` for a criterion with a limit,
+   `architecture-diff` for a structural change, `documentation` before shipping, ...) and the convention skills
+   for the files it touches.
+6. **Recommend** one next skill, with its convention skills. Give at most two alternatives, each with when it
+   would be better. Use the map's `next` and the steps from 5 for the "then" line.
 
 ## Output
 ```markdown
