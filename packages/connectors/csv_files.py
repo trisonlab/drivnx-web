@@ -478,7 +478,7 @@ def _uneven_table(
     header = connection.execute(READ_PAGE.format(options=options), [*plain, 1, 0]).fetchall()
     if not header:
         raise CsvError(ROW_NOT_READABLE)
-    return _names_from_row(header[0]), plain, generated, chosen_skip + 1
+    return names_from_row(header[0]), plain, generated, chosen_skip + 1
 
 
 def _read_uneven_page(
@@ -515,7 +515,7 @@ def _width(
     return found[0]
 
 
-def _names_from_row(row: tuple[str | None, ...]) -> list[str]:
+def names_from_row(row: tuple[str | None, ...]) -> list[str]:
     """Column names as DuckDB would give them: blanks generated, and repeats numbered."""
     names: list[str] = []
     for position, value in enumerate(row):
