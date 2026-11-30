@@ -612,6 +612,53 @@ def test_a_long_difat_chain_is_read_without_holding_its_every_entry(tmp_path: Pa
     assert peak < 5 * 1024**2, f"{peak:,} bytes"
 
 
+def test_a_long_directory_is_read_without_holding_its_every_sector(tmp_path: Path) -> None:
+    # DRIVN-60/AC-06: a directory whose chain runs through every sector is followed to its end,
+    # without keeping each sector it has read to see the chain come back (verification of the
+    # review's fixes). 13,900 sectors fit the 109 FAT sectors the header lists.
+    count = 13_900
+    fat_sectors = -(-count // 128)
+    fat = [FREE] * (fat_sectors * 128)
+    fat[:fat_sectors] = [FAT_SECTOR] * fat_sectors
+    for at in range(fat_sectors, count):
+        fat[at] = at + 1 if at < count - 1 else END_OF_CHAIN
+    # Every directory sector is empty but the last, which names the workbook's stream.
+    last = b"".join(
+        (name + "\0").encode("utf-16-le").ljust(64, b"\0")
+        + struct.pack("<HBB", len((name + "\0").encode("utf-16-le")), kind, 1)
+        + struct.pack("<III", NO_STREAM, NO_STREAM, 1 if kind == 5 else NO_STREAM)
+        + bytes(36)
+        + struct.pack("<IQ", END_OF_CHAIN, 0)
+        for name, kind in [("Root Entry", 5), ("Workbook", 2)]
+    )
+    header = b"".join(
+        [
+            bytes.fromhex("D0CF11E0A1B11AE1"),
+            bytes(16),
+            struct.pack("<HHHHH", 0x3E, 3, 0xFFFE, 9, 6),
+            bytes(6),
+            struct.pack(
+                "<IIIIIIIII", 0, fat_sectors, fat_sectors, 0, 0x1000, END_OF_CHAIN, 0, END_OF_CHAIN, 0
+            ),
+            struct.pack("<109I", *range(fat_sectors), *[FREE] * (109 - fat_sectors)),
+        ]
+    )
+    directory = bytes(512 * (count - fat_sectors - 1)) + last.ljust(512, b"\0")
+    path = tmp_path / "sales.xls"
+    path.write_bytes(header + struct.pack(f"<{len(fat)}I", *fat) + directory)
+    assert path.stat().st_size == 512 * (count + 1)
+
+    tracemalloc.start()
+    try:
+        streams = compound_streams(path)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert streams == {"Workbook"}
+    assert peak < 256 * 1024, f"{peak:,} bytes"
+
+
 def test_a_compound_file_with_sectors_no_version_has_is_refused(
     client: TestClient, tmp_path: Path
 ) -> None:

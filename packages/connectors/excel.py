@@ -94,12 +94,13 @@ def compound_streams(path: Path) -> frozenset[str]:
             fat += [at for at in listed if at <= LAST_SECTOR]
         names = set()
         sector = struct.unpack_from("<I", header, 48)[0]
-        visited = set()
+        steps = 0
         while sector <= LAST_SECTOR:
-            # As the DIFAT's, a chain that comes back to a sector never ends.
-            if sector in visited:
+            # A chain longer than the file has sectors has come back to one, so never ends. Counted,
+            # not kept, as a directory can run through every sector.
+            steps += 1
+            if steps > sectors:
                 raise NotAWorkbook
-            visited.add(sector)
             entries = read(sector)
             for at in range(0, size, 128):
                 length, kind = struct.unpack_from("<HB", entries, at + 64)
