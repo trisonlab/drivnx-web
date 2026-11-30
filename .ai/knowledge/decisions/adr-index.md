@@ -14,7 +14,7 @@ evidence:
 - path: docs/adr/0005-postgres-sampling.md
   sha256: 1d789e593fde8aa7b2400ca4f1ac106a15f62968f7e3d0e8827ea9fbb7461e16
 - path: docs/adr/0006-postgres-extension-in-the-wheel.md
-  sha256: 5db83887b3a05068316af944d09589e3ac35f3f902b90cba25554ab9bf908207
+  sha256: 6f72f5f21626051f0b340e00ab1a1b9596f1dca722bd181028b6f68a8e20f915
 - path: docs/adr/0007-postgres-password-and-connection.md
   sha256: 9c7fd883f179d3c3cad967701e51e0eeeca54e2004058300f734653c144883df
 - path: docs/adr/0008-postgres-password-in-the-os-credential-store.md
@@ -23,6 +23,8 @@ evidence:
   sha256: 66f8d976394f3136b23e73319e1efefcddabac3fd53e0814a364e39efee6ebd7
 - path: docs/adr/0010-parquet-sampling.md
   sha256: a2b002e281db76dda85fb215d57870704fcdbb263ede072a5e0ec70ba082f6a5
+- path: docs/adr/0011-excel-extension-in-the-wheel.md
+  sha256: 8e316dc6554ad07a04cd43959271fc043b4336642ba0bd737ec0c6756271d230
 ---
 # Architecture decisions
 
@@ -40,3 +42,4 @@ Index of the project's ADRs. Status comes from each file; the ADR text is the au
 | 0008 — A PostgreSQL password is kept in the OS credential store through keyring, and in memory only where there is none | unknown | `docs/adr/0008-postgres-password-in-the-os-credential-store.md` |
 | 0009 — A PostgreSQL read is stopped by DuckDB's interrupt, then by the server's cancel; a full profile reads PostgreSQL's text through the scanner | unknown | `docs/adr/0009-stopping-a-postgres-read.md` |
 | 0010 — How a profile reads a Parquet file: seeded slices, one in each eighth, and the row count from its metadata | unknown | `docs/adr/0010-parquet-sampling.md` |
+| 0011 — DuckDB's `excel` extension ships in the wheel, as its PostgreSQL extension does | unknown | `docs/adr/0011-excel-extension-in-the-wheel.md` |
