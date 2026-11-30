@@ -261,6 +261,60 @@ platform with none bundled, or a damaged one, is refused at connect (DRIVN-65).
 - **Not verified:** a real `.xls` or a real password-protected `.xlsx` (no tool here writes them); macOS and Windows
   beyond CI, which passed on all three for PR #56.
 
+## Typing a sheet: the DRIVN-67 spike [run 2026-11-30]
+
+Run on 2026-11-30 for DRIVN-67's plan (ADR 0012), on `linux_amd64` with DuckDB 2.0.0 and `excel` `81bb84b115`. The
+workbooks were written by hand with `zipfile`, as above. The scripts, including a prototype of the walk, were session
+scratch files and aren't kept. The walk is DrivnX's own pass over a sheet's XML with `ElementTree.iterparse`: it
+counts each column's cells by kind and keeps no cell's text.
+
+- **`read_xlsx` takes its path and options as prepared parameters,** by position (`?`) or by name (`$range`). With
+  `header = false`, the columns are named by letter (`A`, `B`). Empty cells, and empty rows inside the range, come
+  back as NULL.
+- **A range past the sheet's cells is read in full:**
+  - `A1:B1048576` over 4 rows gave 1,048,576 rows, all NULL past row 4, in 0.03 s.
+  - `A1:XFD4` gave 16,384 columns in 2.50 s.
+  - `A1:XFD1048576` took 189.65 s.
+
+  So DrivnX reads the user's range clipped to the sheet's extent.
+- **DuckDB's range check is loose.** It refuses `B3:A1`, `A1`, `a1:b4`, ` A1:B4` and `A0:B4` with `Binder Error:
+  Invalid range`. It reads `A1:B` (rows to the end), and `A1:XFE4`, a column past Excel's last (`XFD`). DrivnX checks
+  a range itself, before DuckDB sees it.
+- **DuckDB types some number formats differently from how Excel shows them.** A cell holding 45292.75, typed by the
+  extension:
+  - **Same as Excel:** 14, 15 and 17 → DATE; 18, 20 and 21 → TIME; 22 → TIMESTAMP; custom `dd/mm/yyyy` and
+    `[$-409]mmmm d, yyyy` → DATE; `yyyy-mm-dd hh:mm` → TIMESTAMP; `hh:mm:ss` → TIME.
+  - **Shown as dates or times in Excel, DOUBLE to DuckDB:** the East Asian built-in dates 27–36 and 50–58, the
+    times 45–47, and `mmm`.
+  - **An elapsed time, `[h]:mm`, is TIME to DuckDB,** although it can run past 24 hours; `[mm]:ss` is DOUBLE.
+  - **DOUBLE in both:** 0, 2, 49 and `@`; `"Day "0`, `[Red]0.00`, `0.00\d` and `General`.
+
+  The walk's classifier follows Excel: dates for 14–17, 27–36 and 50–58; times for 18–21 and 45–47; timestamps for
+  22. A custom code is read after removing quoted text, escapes and bracketed parts: `y` or `d` is a date, `h` or `s`
+  a time, both a timestamp, and `m` alone a date. An elapsed `[h]`, `[m]` or `[s]` is a number.
+- **The walk gives AC-04's types:**
+  - 10, 12.5, `n/a`, 7 → `mixed`, typed `number`, 1 not fitting.
+  - Three dates and a plain number → `mixed`, typed `date`, 1 not fitting.
+  - Shared strings `TRUE`, `false` and `True ` → `boolean`.
+  - An empty first cell, then dates → `date`.
+- **Dates are converted from the stored serial in SQL,** as `all_varchar` gives the serial:
+  - 46348 in a 1900 workbook and 44886 in a 1904 one both read 2026-11-22. Serial 0 in a 1904 workbook is 1904-01-01.
+  - In the 1900 system, 61 is 1900-03-01, and 1 is 1900-01-01, counting from 1899-12-31 below 60, as Excel does. 60,
+    Excel's 1900-02-29, which never was, stays as text.
+  - Timestamps and times round to the millisecond: 45292.75 is `2024-01-01 18:00:00` and `18:00:00`, and 0.999999 is
+    `23:59:59.914`.
+  - A serial out of DATE's range, such as `1e300`, fails the cast with `ConversionException`. So the conversion has to
+    leave a serial outside Excel's dates (0 to 2,958,465) as text.
+- **The walk's memory stays flat,** measured in fresh processes with peak RSS:
+  - **Shared strings:** looking only for `TRUE`/`FALSE` over the 555 MB, 546,260-unique-string bomb (2.6 MB file)
+    took 3.88–4.46 s at 14 MiB.
+  - **The first 100,000 rows** of a 2.36 GB, 21.7-million-row sheet took 1.51 s at 14 MiB.
+  - **The whole of that sheet** took 468 s at 14 MiB, but a virtual machine started during that run, taking 3.5 cores
+    and the load average from 3 to 14.8. So the 468 s is high: re-measure it before relying on it.
+  - **Why it stays flat:** clearing each row isn't enough on its own, as cleared rows stay in their parent. The walk
+    empties `<sheetData>` after each row and `<sst>` after each string.
+- **Not tried:** cells and rows without the `r` attribute, which OOXML allows, and a sheet without `<dimension>`.
+
 ## Parquet through `read_parquet` [measured unless marked]
 
 - **Metadata without scanning:** `parquet_file_metadata` (exact `num_rows`, `num_row_groups`, `created_by`,
@@ -341,25 +395,23 @@ Connecting a Parquet file (`sources_api.connect_source`) relies on the facts abo
 
 ## Open
 
-- **For DRIVN-60, before DRIVN-67 reads a sheet** (found 2026-11-28; the spec is unchanged, and DRIVN-66 read no
-  cell, so all of these are still open):
-  - AC-04's majority rule counts each column's cells by kind, but `read_xlsx` can't say what kind of cell a value
-    came from: a typed read converts every cell that casts (a number into a date, 0 or `yes` into a boolean), and
-    `all_varchar` gives a date cell and a number the same text. Which cells count as not fitting, and how DrivnX
-    learns a cell's kind, needs deciding.
-  - Whether a column of *string* cells `TRUE`/`FALSE` is a boolean column (AC-04), as a CSV's would be, since the
-    extension types only boolean cells as BOOLEAN.
-  - A header with an empty cell isn't detected and isn't cut at the gap, so such a sheet opens with the names `A1`,
-    `B1`, … and its header as data, for the user to correct (AC-03).
-  - A corrected range (AC-03) reads its empty rows as rows of NULLs, so they would count as rows.
+- **For DRIVN-60, before DRIVN-67 reads a sheet** (found 2026-11-28). The user decided all four on 2026-11-30, and ADR
+  0012 records the decisions; DRIVN-67 builds them:
+  - How DrivnX learns a cell's kind, and which cells count as not fitting: DrivnX's own walk counts each column's
+    cells by kind, and every cell of another kind than the column's type doesn't fit.
+  - String cells `TRUE`/`FALSE` count as booleans, as in a CSV.
+  - The header: DrivnX names columns from the header row itself, so an empty header cell becomes `column<n>`, as in a
+    CSV. The header and the range are DrivnX's, not DuckDB's.
+  - Rows whose every cell is empty are left out, inside a corrected range too.
 - A real `.xls` and a real password-protected `.xlsx`. DuckDB was only given a made-up OLE header, and DRIVN-66's
   tests use compound files written by hand.
 - XLSX on macOS and Windows (CI runs the load; the behaviours above were run on Linux only).
 - **For DRIVN-60 AC-06, from the measurements** (the spec is unchanged): neither of its limits catches the 555 MB
   unique-strings bomb (88×, under 2 GB), which took 654 MiB from a 6.3 MB file. DRIVN-66 checks both limits as
-  AC-06 says, but reads no shared strings, so this is DRIVN-67's when it calls `read_xlsx`. A `memory_limit` on the connection
-  that reads a workbook would bound memory whatever the ratio; which limit, and the message when it's hit, need
-  deciding. A sheet under both limits can still take about 18 s a GB to read in full.
+  AC-06 says, but reads no shared strings, so this is DRIVN-67's when it calls `read_xlsx`. The user decided on
+  2026-11-30 (ADR 0012) that every connection reading a workbook gets `PROFILE_MEMORY_LIMIT`, 4 GB. Running out gives
+  the existing messages: "DrivnX ran out of memory showing this page." for a page, and the profile's own for a run.
+  No spec revision. A sheet under both limits can still take about 18 s a GB to read in full.
 - XLSX speed on a cold disk, on macOS and Windows, and with several threads (measured on one, on a RAM disk).
 - Whether a Parquet read with `utf8_validation = 'strict'` quotes the bad value in its message.
 - Parquet timings on a cold disk (measured here with the file just written).

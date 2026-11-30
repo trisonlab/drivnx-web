@@ -1,6 +1,6 @@
 schema: ai-skill-os/knowledge-graph/v1
 generated_by: ai-skills knowledge discover
-updated_at: '2026-11-30T08:54:54+00:00'
+updated_at: '2026-11-30T14:28:26+00:00'
 note: Index for retrieval only. Source files are the truth; follow the evidence.
 sources:
   .ai/knowledge/requirements/DRIVN-45.md: 021c964cae01690f64d4f984605da975da4a841869966c348c9aa5b87f4590a4
@@ -50,7 +50,7 @@ sources:
   .ai/knowledge/work/DRIVN-65.md: 9e323b8230d0932717f753200b363d6b241df2f687db59f6d0c1a92ee77b2624
   .ai/knowledge/work/DRIVN-66.md: 38da6db3dea6a6990838592e0a53df32f829a07e2b2e10a5a11c25631454cbbe
   .ai/knowledge/work/DRIVN-67.md: c5ffd48645b048771cb58451fe7fec73c7fde05710a97809c96a4ab007924935
-  .ai/knowledge/work/DRIVN-68.md: bbaefb4a5b4f22543e7750d5f3fe7f2d4d376994dc53c4156b748574e5189246
+  .ai/knowledge/work/DRIVN-68.md: 44313b64f693cd4e761a22bcf9f0cc657e7f43fc99e835d20d98f0eef62ec3c7
   .ai/knowledge/work/DRIVN-69.md: b22df54c7f632839db1411a18b71eb0dac7fb7adc2f285e7d15810da0ef254ee
   .ai/knowledge/work/DRIVN-70.md: a3a5287b03e4c87603de0646557c60c27fc11d09dbb7fd1b8dadc241b8e3c657
   .ai/knowledge/work/DRIVN-71.md: 1fe27494fdcf9e33946bbfe2a37cac7a9e9d097cdcfb005265abe02e1a0af880
