@@ -13,7 +13,14 @@ from xml.etree import ElementTree
 
 import duckdb
 
-from connectors.csv_files import names_from_row
+from connectors.csv_files import (
+    MAX_CELL_CHARACTERS,
+    CsvPage,
+    duckdb_connection,
+    literal_path,
+    names_from_row,
+)
+from connectors.parquet_files import PAGE_OUT_OF_MEMORY
 
 # Filled by the wheel build for each tested platform, and by `uv sync` for this machine.
 EXTENSIONS = Path(__file__).parent / "excel_extension"
@@ -450,7 +457,15 @@ def sheet_layout(
     with _opened(path) as archive:
         parts = _parts(archive, sheet)
         styles = _style_kinds(archive, parts.styles)
-        reference = chosen_range or _dimension(archive, parts.sheet) or _extent(archive, parts.sheet)
+        extent = _dimension(archive, parts.sheet) or _extent(archive, parts.sheet)
+        if chosen_range is None:
+            reference = extent
+        else:
+            # Only where the sheet has cells, as DuckDB reads every row and column a range names (ADR 0012).
+            clipped = _clipped(chosen_range, extent)
+            if clipped is None:
+                return SheetLayout(chosen_range, bool(has_header), parts.date1904, ())
+            reference = _reference(*clipped)
         left, top, right, bottom = _bounds(reference)
         header = {
             column: cell
@@ -603,6 +618,147 @@ def _bounds(reference: str) -> tuple[int, int, int, int]:
 
 def _reference(left: int, top: int, right: int, bottom: int) -> str:
     return f"{_column_letters(left)}{top}:{_column_letters(right)}{bottom}"
+
+
+# Excel's last day, 9999-12-31, as a serial in each date system. 1904's count starts 1,462 days later.
+LAST_SERIAL = 2_958_465
+LAST_SERIAL_1904 = LAST_SERIAL - 1_462
+# The page's columns, by position, so no name from the sheet is written into SQL.
+SHEET_ROWS = (
+    "SELECT {shown} FROM read_xlsx("
+    "?, sheet = ?, range = ?, header = false, all_varchar = true, stop_at_empty = false"
+    ") AS cells({columns}) WHERE {not_empty} LIMIT ? OFFSET ?"
+)
+
+
+class SheetUnreadable(Exception):
+    """A sheet's page can't be read. The message is written for the user and holds no cell or path."""
+
+
+def _as_date(cell: str, date1904: bool) -> str:
+    """A date's ISO text from the serial Excel stores. A serial out of Excel's dates stays as written, as the cast
+    would fail the whole read (ADR 0012)."""
+    serial = f"TRY_CAST({cell} AS DOUBLE)"
+    day = f"CAST(floor({serial}) AS INTEGER)"
+    if date1904:
+        return (
+            f"CASE WHEN {serial} >= 0 AND {serial} < {LAST_SERIAL_1904 + 1}"
+            f" THEN CAST(DATE '1904-01-01' + {day} AS VARCHAR) ELSE {cell} END"
+        )
+    # Excel counts 1900-02-29, serial 60, which never was, so the days before it start a day later.
+    return (
+        f"CASE WHEN {serial} >= 61 AND {serial} < {LAST_SERIAL + 1}"
+        f" THEN CAST(DATE '1899-12-30' + {day} AS VARCHAR)"
+        f" WHEN {serial} >= 1 AND {serial} < 60 THEN CAST(DATE '1899-12-31' + {day} AS VARCHAR)"
+        f" ELSE {cell} END"
+    )
+
+
+def _as_timestamp(cell: str, date1904: bool) -> str:
+    """A date and time's text from its serial, to the millisecond, as `_as_date` reads the day."""
+    serial = f"TRY_CAST({cell} AS DOUBLE)"
+    since = f"to_microseconds(CAST(round({serial} * 86400000) AS BIGINT) * 1000)"
+    if date1904:
+        return (
+            f"CASE WHEN {serial} >= 0 AND {serial} < {LAST_SERIAL_1904 + 1}"
+            f" THEN CAST(TIMESTAMP '1904-01-01' + {since} AS VARCHAR) ELSE {cell} END"
+        )
+    return (
+        f"CASE WHEN {serial} >= 61 AND {serial} < {LAST_SERIAL + 1}"
+        f" THEN CAST(TIMESTAMP '1899-12-30' + {since} AS VARCHAR)"
+        f" WHEN {serial} >= 1 AND {serial} < 60 THEN CAST(TIMESTAMP '1899-12-31' + {since} AS VARCHAR)"
+        f" ELSE {cell} END"
+    )
+
+
+def _as_time(cell: str) -> str:
+    """A time of day's text from the fraction of its serial, to the millisecond."""
+    serial = f"TRY_CAST({cell} AS DOUBLE)"
+    # The last millisecond of the day at most, as a fraction that rounds up to a whole day is no time of day.
+    milliseconds = f"least(CAST(round(({serial} - floor({serial})) * 86400000) AS BIGINT), 86399999)"
+    return (
+        f"CASE WHEN {serial} >= 0 AND {serial} < {LAST_SERIAL + 1}"
+        f" THEN CAST(TIME '00:00:00' + to_microseconds({milliseconds} * 1000) AS VARCHAR)"
+        f" ELSE {cell} END"
+    )
+
+
+def _converted(cell: str, column_type: str, date1904: bool) -> str:
+    """A cell as text, converted from what Excel stores by its column's type (ADR 0012)."""
+    if column_type == "date":
+        return _as_date(cell, date1904)
+    if column_type == "timestamp":
+        return _as_timestamp(cell, date1904)
+    if column_type == "time":
+        return _as_time(cell)
+    if column_type == "boolean":
+        return f"CASE {cell} WHEN '1' THEN 'true' WHEN '0' THEN 'false' ELSE {cell} END"
+    return cell
+
+
+def _clipped(chosen: str, extent: str) -> tuple[int, int, int, int] | None:
+    """Where a range and the sheet's cells overlap, or None where they don't."""
+    left, top, right, bottom = _bounds(chosen)
+    extent_left, extent_top, extent_right, extent_bottom = _bounds(extent)
+    clipped = (
+        max(left, extent_left),
+        max(top, extent_top),
+        min(right, extent_right),
+        min(bottom, extent_bottom),
+    )
+    return clipped if clipped[0] <= clipped[2] and clipped[1] <= clipped[3] else None
+
+
+def read_sheet_page(
+    path: Path,
+    sheet: str,
+    layout: SheetLayout,
+    offset: int,
+    limit: int,
+    temp_directory: Path,
+    memory_limit: str,
+) -> CsvPage:
+    """One page of a sheet's rows below its header, as text, in the layout's range, which `sheet_layout` clipped to
+    the sheet's cells. A row with every cell empty isn't one. Nothing is kept once this returns (AC-10). Raise
+    `NotAWorkbook` and `TooLargeToUnpack` as `sheet_layout` does, and `SheetUnreadable` with the user's
+    message."""
+    names = [column.name for column in layout.columns]
+    # Checked again, as the file may have changed since its layout was read.
+    with _opened(path) as archive:
+        _parts(archive, sheet)
+    left, top, right, bottom = _bounds(layout.range)
+    first_data = top + 1 if layout.has_header else top
+    if not names or first_data > bottom:
+        return CsvPage(names, [], 0)
+    cells = [f"c{n}" for n in range(len(names))]
+    shown = ", ".join(
+        f"left({_converted(cell, column.column_type, layout.date1904)}, {MAX_CELL_CHARACTERS + 1})"
+        for cell, column in zip(cells, layout.columns, strict=True)
+    )
+    with duckdb_connection(temp_directory) as connection:
+        connection.execute(f"SET memory_limit = '{memory_limit}'")
+        load_excel(connection)
+        try:
+            rows = connection.execute(
+                SHEET_ROWS.format(
+                    shown=shown,
+                    columns=", ".join(cells),
+                    not_empty=" OR ".join(f"{cell} IS NOT NULL" for cell in cells),
+                ),
+                [
+                    literal_path(path),
+                    sheet,
+                    _reference(left, first_data, right, bottom),
+                    limit,
+                    offset,
+                ],
+            ).fetchall()
+        except duckdb.OutOfMemoryException:
+            raise SheetUnreadable(PAGE_OUT_OF_MEMORY) from None
+        except duckdb.Error:
+            # Changed or damaged since its layout was read. DuckDB's message names the path.
+            raise NotAWorkbook from None
+    return CsvPage(names, rows, 0)
 
 
 def extension_file(platform: str) -> Path | None:

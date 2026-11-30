@@ -5,7 +5,14 @@ import tracemalloc
 from pathlib import Path
 
 import pytest
-from connectors.excel import NotAWorkbook, SheetColumn, TooLargeToUnpack, sheet_layout
+from connectors.excel import (
+    NotAWorkbook,
+    SheetColumn,
+    SheetUnreadable,
+    TooLargeToUnpack,
+    read_sheet_page,
+    sheet_layout,
+)
 
 from ..xlsx_writer import workbook
 from .test_xlsx_sources import declaring, sales
@@ -449,3 +456,198 @@ def test_the_walk_holds_no_more_memory_for_a_larger_sheet_or_more_strings(tmp_pa
 
     assert [column.column_type for column in layout.columns] == ["number", "string", "date"]
     assert peak < 5 * 1024**2, f"{peak:,} bytes"
+
+
+MEMORY = "4GB"
+
+
+def page(
+    path: Path,
+    tmp_path: Path,
+    chosen_range: str | None = None,
+    has_header: bool | None = None,
+    offset: int = 0,
+    limit: int = 50,
+    memory_limit: str = MEMORY,
+) -> list[tuple[str | None, ...]]:
+    """A page of the sheet `Data`, read as the API reads it: its layout first, then its rows."""
+    layout = sheet_layout(path, "Data", chosen_range, has_header)
+    return read_sheet_page(path, "Data", layout, offset, limit, tmp_path, memory_limit).rows
+
+
+@pytest.mark.parametrize(("date1904", "serial"), [(False, 46348), (True, 44886)])
+def test_a_date_reads_the_same_day_in_either_date_system(
+    tmp_path: Path, date1904: bool, serial: int
+) -> None:
+    # DRIVN-60/AC-05: "Given a cell that Excel shows as 22/11/2026 in a 1904-date workbook and one in a 1900-date
+    # workbook, then DrivnX shows ... both as 2026-11-22." 2026-11-22 is 46,348 days after 1899-12-30 and 44,886
+    # after 1904-01-01.
+    path = sheet(
+        tmp_path / "dates.xlsx",
+        rows([text("A1", "When")], [cell("A2", serial, style=1)]),
+        dimension="A1:A2",
+        formats=[(164, "dd/mm/yyyy")],
+        date1904=date1904,
+    )
+
+    assert page(path, tmp_path) == [("2026-11-22",)]
+
+
+@pytest.mark.parametrize(("date1904", "serial"), [(False, 45292.75), (True, 43830.75)])
+def test_timestamps_and_times_read_as_excel_shows_them_to_the_millisecond(
+    tmp_path: Path, date1904: bool, serial: float
+) -> None:
+    # ADR 0012: from the serial, in the workbook's date system. 0.75 of a day is 18:00, and 0.999999 of one is
+    # 86,399.9136 s, so 23:59:59.914 to the millisecond.
+    path = sheet(
+        tmp_path / "moments.xlsx",
+        rows(
+            [text("A1", "When"), text("B1", "At")],
+            [cell("A2", serial, style=1), cell("B2", 0.75, style=2)],
+            [cell("A3", serial, style=1), cell("B3", 0.999999, style=2)],
+        ),
+        dimension="A1:B3",
+        formats=[22, 21],
+        date1904=date1904,
+    )
+
+    assert page(path, tmp_path) == [
+        ("2024-01-01 18:00:00", "18:00:00"),
+        ("2024-01-01 18:00:00", "23:59:59.914"),
+    ]
+
+
+def test_a_boolean_cell_reads_true_or_false_and_text_stays_as_written(tmp_path: Path) -> None:
+    # ADR 0012: Excel stores a boolean cell as 1 or 0. String cells holding TRUE or FALSE are booleans too, and
+    # are shown as the user wrote them.
+    path = sheet(
+        tmp_path / "flags.xlsx",
+        rows(
+            [text("A1", "Paid")],
+            [cell("A2", 1, kind="b")],
+            [cell("A3", 0, kind="b")],
+            [text("A4", "TRUE")],
+        ),
+        dimension="A1:A4",
+    )
+
+    assert page(path, tmp_path) == [("true",), ("false",), ("TRUE",)]
+
+
+def test_a_serial_outside_excels_dates_stays_as_written(tmp_path: Path) -> None:
+    # ADR 0012: Excel's dates run from 1900-01-01 (1) to 9999-12-31 (2,958,465). It counts 1900-02-29 (60), which
+    # never was, so 1 to 59 are a day later than counting from 1899-12-30 gives. A serial out of DATE's range,
+    # such as 1e300, would fail the whole read if cast.
+    serials = ["1", "59", "60", "61", "2958465", "2958466", "-1", "1e300"]
+    path = sheet(
+        tmp_path / "edges.xlsx",
+        rows([text("A1", "When")], *[[cell(f"A{n}", value, style=1)] for n, value in enumerate(serials, start=2)]),
+        dimension=f"A1:A{len(serials) + 1}",
+        formats=[14],
+    )
+
+    assert page(path, tmp_path) == [
+        ("1900-01-01",),
+        ("1900-02-28",),
+        ("60",),
+        ("1900-03-01",),
+        ("9999-12-31",),
+        ("2958466",),
+        ("-1",),
+        ("1e300",),
+    ]
+
+
+def test_rows_with_every_cell_empty_are_left_out_and_pages_count_only_the_others(tmp_path: Path) -> None:
+    # ADR 0012: a range reads its empty rows as rows of nothing, which aren't rows of the table. Row 3 is empty,
+    # row 5 has only a cell with no value, and the corrected range runs past the last row.
+    path = sheet(
+        tmp_path / "gaps.xlsx",
+        rows(
+            [text("A1", "id"), text("B1", "name")],
+            [cell("A2", 1), text("B2", "Ann")],
+            [],
+            [cell("A4", 2), text("B4", "Bo")],
+            ['<c r="A5" s="1"/>'],
+            [text("B6", "Cy")],
+        ),
+        dimension="A1:B6",
+    )
+
+    assert page(path, tmp_path, "A1:B9", has_header=True) == [("1", "Ann"), ("2", "Bo"), (None, "Cy")]
+    assert page(path, tmp_path, "A1:B9", has_header=True, offset=1, limit=1) == [("2", "Bo")]
+
+
+def test_a_range_larger_than_the_sheets_cells_is_read_only_where_it_has_them(tmp_path: Path) -> None:
+    # ADR 0012: DuckDB reads every row and column a range names, so `A1:XFD1048576` took 190 s over four rows in
+    # DRIVN-67's spike. The range read is the user's clipped to the sheet's cells.
+    path = sheet(
+        tmp_path / "small.xlsx",
+        rows([text("A1", "id"), text("B1", "name")], [cell("A2", 1), text("B2", "Ann")]),
+        dimension="A1:B2",
+    )
+
+    layout = sheet_layout(path, "Data", "A1:XFD1048576", has_header=True)
+
+    assert layout.range == "A1:B2"
+    assert [column.name for column in layout.columns] == ["id", "name"]
+    assert page(path, tmp_path, "A1:XFD1048576", has_header=True) == [("1", "Ann")]
+
+
+def test_a_range_off_the_sheets_cells_or_only_its_header_has_no_rows(tmp_path: Path) -> None:
+    # DRIVN-60/AC-03: a range the user may save. Off the cells, it has no columns either; a header alone
+    # names its columns.
+    path = sheet(
+        tmp_path / "small.xlsx",
+        rows([text("A1", "id"), text("B1", "name")], [cell("A2", 1), text("B2", "Ann")]),
+        dimension="A1:B2",
+    )
+
+    off = sheet_layout(path, "Data", "D5:E9", has_header=True)
+
+    assert (off.range, off.columns) == ("D5:E9", ())
+    assert page(path, tmp_path, "D5:E9", has_header=True) == []
+    assert [column.name for column in sheet_layout(path, "Data", "A1:B1", has_header=True).columns] == [
+        "id",
+        "name",
+    ]
+    assert page(path, tmp_path, "A1:B1", has_header=True) == []
+
+
+def test_a_page_that_needs_more_memory_than_allowed_says_so_without_a_cell_or_the_path(tmp_path: Path) -> None:
+    # ADR 0012: DuckDB parses a sheet's shared strings whole before its first row, so a workbook of many long,
+    # distinct strings can take far more memory than its size, under AC-06's limits. `memory_limit` stops it,
+    # with the message a Parquet page gives. 60,000 strings of 1,000 characters are about 60 MB.
+    strings = [f"{'x' * 990}{n:010d}" for n in range(60_000)]
+    path = sheet(
+        tmp_path / "strings.xlsx",
+        rows([text("A1", "s")], [cell("A2", 0, kind="s")], [cell("A3", 59_999, kind="s")]),
+        dimension="A1:A3",
+        strings=strings,
+    )
+
+    with pytest.raises(SheetUnreadable) as raised:
+        page(path, tmp_path, memory_limit="32MB")
+
+    assert str(raised.value) == "DrivnX ran out of memory showing this page."
+    assert str(path) not in str(raised.value) and strings[0] not in str(raised.value)
+    # And with room enough, the same page reads.
+    assert page(path, tmp_path) == [(strings[0],), (strings[-1],)]
+
+
+def test_a_path_like_a_glob_and_a_sheet_name_with_a_quote_read_that_file_and_sheet(tmp_path: Path) -> None:
+    # `read_xlsx` reads its path as a glob, so `we[ir]d.xlsx` would read `weid.xlsx` beside it (DRIVN-65's note).
+    # The path and the sheet's name reach DuckDB only as parameters, never in the SQL.
+    def one_sheet(path: Path, value: str) -> Path:
+        return workbook(
+            path,
+            [("It's", "worksheet", None)],
+            content={"It's": f"<sheetData>{rows([text('A1', 'v')], [text('A2', value)])}</sheetData>"},
+        )
+
+    one_sheet(tmp_path / "weid.xlsx", "decoy")
+    path = one_sheet(tmp_path / "we[ir]d.xlsx", "real")
+
+    layout = sheet_layout(path, "It's")
+
+    assert read_sheet_page(path, "It's", layout, 0, 50, tmp_path, MEMORY).rows == [("real",)]
