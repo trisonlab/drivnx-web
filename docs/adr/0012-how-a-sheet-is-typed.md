@@ -54,7 +54,8 @@ It counts each column's cells by kind:
 - a number → date, time, timestamp or number, by its style's format.
 
 It keeps no cell's text. It empties `<sheetData>` after each row and `<sst>` after each string, so its memory stays
-flat. It counts the first 100,000 data rows, as CSV types are sniffed from the first rows.
+flat. It counts the first 100,000 data rows, as many as a fast profile measures of a file (`FIRST_ROWS`,
+`packages/profiling/first_rows.py`). A CSV's types come from DuckDB's `sniff_csv` and its own sample instead.
 
 Number formats follow how Excel shows them, not how DuckDB types them:
 - **Dates:** built-in 14–17, 27–36 and 50–58.
