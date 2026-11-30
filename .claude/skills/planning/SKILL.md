@@ -39,7 +39,8 @@ Produce the smallest plan that gets from the current code to the acceptance crit
 ```
 
 For work bigger than one session, cut tickets from an approved feature into `.ai/knowledge/work/`
-([references/tickets.md](references/tickets.md)).
+([references/tickets.md](references/tickets.md)). When the instruction file lists a tracker under **Integrations**,
+the tickets get their IDs and items there as those rules say.
 
 ## Failure modes
 - Plans that reference files or functions that do not exist: every file in the plan must have been seen.

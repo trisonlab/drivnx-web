@@ -16,6 +16,29 @@ Use it top to bottom. The **first gate that is not met** is where the user is; i
 | 9 | Ship | Only when the user asks: commit(s), PR text, ticket `state: done` | `delivery` / `finish-branch` |
 | 10 | Learn | Knowledge current (`knowledge discover`, decisions/terms recorded); rework explained | `knowledge-update`, `retrospective` |
 
+## Steps the gates don't name
+
+The table names about half the installed skills. The others belong at a gate when the ticket calls for them; add
+them as the "then" or "also" step, and only when they are installed.
+
+| When | Add | At gate |
+|---|---|---|
+| Before any new code | `search-first` (with `planning`) | 5 Plan |
+| The ticket adds or changes an HTTP, GraphQL or gRPC endpoint | `api` | 5 Plan |
+| A UI ticket adds or changes a screen | `frontend-design` (plan); `accessibility`, `frontend-testing` (after build) | 5, 6 |
+| A criterion is vague but not contradictory | `acceptance-criteria` (a contradiction is a spec change instead) | 3 Clear |
+| A library, standard or vendor behaviour is unknown | `research` | where it comes up |
+| A criterion or its evidence has a time, size or memory limit ("under 2 s on 1,000 rows") | `performance`, after the build and before `verification` | 6-7 |
+| The change adds a component, endpoint, table or dependency | `architecture-diff` | 8 Review |
+| The review finds duplication or a module doing two jobs | `refactoring`, then `verification` again | 8 Review |
+| Run commands, setup or user-facing behaviour changed | `documentation`, before `delivery` | 9 Ship |
+| A CI check fails after the PR opens | `ci-cd` (with `debugging`) | 9 Ship |
+
+**Convention skills go alongside, not instead.** While building or reviewing, also load the stack skill for each
+kind of file the change touches (`python` for `.py`, `react` for components, `postgres` / `database-engineer` for
+migrations and SQL, `docker` for Compose and Dockerfiles, `ci-cd` for workflows, `security` for input,
+credentials, file paths, SQL text or sessions). Name them on the **Next** line: "`$tdd` (with `$python`, `$postgres`)".
+
 ## Good habits in one chat
 
 - **Start with a precise prompt.** For example: "Implement DU-FE-marketplace-launch-T03. Read the ticket item and

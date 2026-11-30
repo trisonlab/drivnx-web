@@ -28,7 +28,7 @@ stages:
   - web-design-guidelines
 - id: plan
   title: 3 · Plan
-  summary: An approved spec into small tickets (.ai/knowledge/work).
+  summary: An approved spec into small tickets (.ai/knowledge/work), and tickets into sprints.
   skills:
   - planning
   - subagent-development

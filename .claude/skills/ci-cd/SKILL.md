@@ -22,6 +22,7 @@ Every change is built and tested the same way automatically, and deploys are rep
 4. **Secure by default**: least-privilege `permissions:` (read-only by default), secrets only from the CI secret store and never echoed, no secrets for workflows triggered by forks, review `pull_request_target` carefully, scan dependencies if the project already uses a scanner.
 5. **Deploy stages**: build once and promote the same artifact; separate environments (staging -> production) with required approval for production; run migrations deliberately; post-deploy smoke test; documented rollback.
 6. **Verify the pipeline**: lint the workflow syntax if a tool exists, explain how to trigger it, and state that it has not run until it has.
+7. **A check fails on one OS only, or only sometimes**: read the failed job's log first (`gh run view <id> --log-failed`) and name the OS, runner image and step. A re-run that passes is not a fix. Debug it (`debugging`) where it fails: when it doesn't reproduce locally, open a throwaway draft PR (or a `workflow_dispatch` run) that repeats only the failing test N times on that runner, compare the failure rate with another OS, and close it afterwards. Record the case as a knowledge `issues/` item: symptom with the run ID, cause and fix, or, when the cause stays unknown, what was ruled out and how (runs, platforms, counts). Cap the attempts (two fix rounds), then ask with the log.
 
 ## Output
 The pipeline files, which commands each job runs and where they came from, required secrets/variables (names only), and how to verify.
@@ -31,3 +32,4 @@ The pipeline files, which commands each job runs and where they came from, requi
 - Unpinned actions (`@main`), `permissions: write-all`, secrets printed in logs.
 - Rebuilding a different artifact for production than the one tested.
 - Claiming a workflow passes without it having run.
+- Re-running a failed job until it goes green and moving on, so an OS-specific bug ships.
