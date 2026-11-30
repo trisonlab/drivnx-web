@@ -1,7 +1,7 @@
 ---
 title: How DuckDB 2.0.0 reads XLSX (excel extension, bundled since DRIVN-65) and Parquet (built in)
 status: INFERRED
-updated: '2026-11-28'
+updated: '2026-11-30'
 evidence:
 - path: pyproject.toml
   sha256: c71c2ef5b8bce6cf8543d68821b1d79e42f9a92890f05e8787616ccd33f52612
@@ -10,7 +10,7 @@ evidence:
 - path: hatch_extensions.py
   sha256: cc234853bf038b133d5a0ce2b16141414de002b705404896bc28be4f8ae94051
 - path: packages/connectors/excel.py
-  sha256: ef3d5721dd91459f0b2eb7d3233ca7ffba47226ce702196b92ad652be16b432e
+  sha256: 9be3211c2b6782e5dca151e80c7bae027a1b734dc617f8e362814ead4ad17a95
 - path: tests/integration/test_excel_extension.py
   sha256: 33c51fa8cd1f3ff49fc8df450a99e970134fc8851c236b3c08a798631f6b3cd9
 - path: docs/adr/0006-postgres-extension-in-the-wheel.md
@@ -20,9 +20,9 @@ evidence:
 - path: packages/connectors/parquet_files.py
   sha256: 9722dfa438ff41e74b061172926806c585924d71656990a818bf5e1500e5261c
 - path: apps/local-api/local_api/sources_api.py
-  sha256: 35f415216cb754a31a7132bb8d007e73cb0db68be0d0b6d10f5c7be935d892a2
+  sha256: c31feeb22a777d27241d0cd7a894e29c4b5bdf9b09520c57cdcfd0e10d9b14b8
 - path: tests/integration/test_parquet_sources.py
-  sha256: a751e9ced00e6875738d12ef8a07a04f6f91bd114639e5ec3e0886f96250399a
+  sha256: ecdced733568f06b359e325b443dfc043b882c00eaab84c8f54f597da60a6b84
 - path: tests/integration/test_parquet_preview_api.py
   sha256: 18a2af9220fad7044c5f572ab9fea0f193bca6cd228c45b743f085e78f563749
 - path: tests/integration/test_parquet_profile.py
@@ -30,13 +30,17 @@ evidence:
 - path: tests/integration/test_parquet_results.py
   sha256: 9b66a0b4f210c1260e59a4d47db57b4ed92ddc1101ec54953f636b4580b7d629
 - path: apps/local-api/local_api/profile_runs_api.py
-  sha256: a9623aa5a9e72b70d2c0cdcedc161d915df2aa0b598bbfbac51f9986abc6671d
+  sha256: 11b8657c295c794e40a764c7b2b65c267689526de0e3561c8a1e3338ced961e9
 - path: docs/adr/0010-parquet-sampling.md
   sha256: a2b002e281db76dda85fb215d57870704fcdbb263ede072a5e0ec70ba082f6a5
 - path: docs/adr/0011-excel-extension-in-the-wheel.md
   sha256: 8e316dc6554ad07a04cd43959271fc043b4336642ba0bd737ec0c6756271d230
 - path: apps/local-api/local_api/profile_jobs.py
   sha256: a6468cb270bf14e08421500ddf7a8471627fd68ed8eeb4af00d37c0e760d2038
+- path: tests/integration/test_xlsx_sources.py
+  sha256: a528b93dfc41a9b04e232faa3be7e99b3cfd98c03ded7ebc17333ef57d405ae3
+- path: packages/artifacts/migrations/versions/0011_workbook_sheets.py
+  sha256: b9364b41702a9826b2e1d6034fb5a20c303a3b08c76df79cb98fe61b19e61bfa
 sources:
 - https://duckdb.org/docs/2.0/core_extensions/excel.html (retrieved 2026-11-14)
 - https://duckdb.org/docs/2.0/guides/file_formats/excel_import.html (retrieved 2026-11-14)
@@ -44,8 +48,8 @@ sources:
 - https://duckdb.org/docs/2.0/data/parquet/metadata.html (retrieved 2026-11-14)
 - https://github.com/duckdb/duckdb-excel/tree/81bb84b115b97cc4edec4827714cac80da0127e1 (commit "Bump submodules
   for v2.0.0", 2026-10-14)
-- https://extensions.duckdb.org/v2.0.0/{linux_amd64,osx_arm64,windows_amd64}/excel.duckdb_extension.gz (downloaded
-  2026-11-14 and again 2026-11-28, identical)
+- https://extensions.duckdb.org/v2.0.0/{linux_amd64,osx_arm64,windows_amd64}/excel.duckdb_extension.gz
+  (downloaded 2026-11-14 and again 2026-11-28, identical)
 ---
 # How DuckDB 2.0.0 reads XLSX and Parquet
 
@@ -101,7 +105,7 @@ refused with a signature error. Only `linux_amd64` was run here; macOS and Windo
   chart sheet isn't a sheet to it: `sheet = 'Trend'` fails as a wrong name does, `Sheet "Trend" not found in xlsx file
   "<path>"`, followed by `Did you mean: "Orders"`, so the message holds the path and a sheet name. Names are
   case-sensitive (`orders` doesn't find `Orders`). There's still no way to list sheets, so DrivnX reads
-  `xl/workbook.xml` itself for AC-01 and AC-28 ([source], unchanged).
+  `xl/workbook.xml` itself for AC-01 and AC-28 ([source], unchanged; built in DRIVN-66, below).
 - **Range sniffing without `range`:**
   - The table may start anywhere: one in `C2` was found.
   - A title in A1 above a table, then a blank row, gives a one-column range named after the title (`Sales report`)
@@ -213,6 +217,50 @@ What this shows:
 - **Real compression ratios:** these generated sheets of random values unpack to 5–6× their size; the bombs to 88–466×.
   Python's deflate at level 9 reached 466× here; deflate's limit is about 1,032×.
 
+## What DrivnX does with XLSX since DRIVN-66 [code and tests]
+
+Connecting a workbook (`sources_api.connect_source`, then `_connect_xlsx`) lists its sheets and saves them. It reads
+no cell, and DuckDB's `read_xlsx` isn't called yet: reading a sheet is DRIVN-67's. The extension is only loaded, so a
+platform with none bundled, or a damaged one, is refused at connect (DRIVN-65).
+
+- **Detection is by content, not by suffix (AC-29).** A file starting with the ZIP magic `PK\x03\x04` is a workbook
+  (`excel.is_workbook`), and the source's `kind` is `xlsx`, whatever its name. `orders.csv` holding a workbook is read
+  as one, and `sales.xlsx` holding CSV text as a CSV, with `kind` `csv`. The user decided on 2026-11-29 that `kind` is
+  how a source "says which it was read as".
+- **An OLE compound file is looked into, not handed to DuckDB.** `excel.compound_streams` reads only the header, the
+  FAT sectors that place the directory, and the directory, with no new dependency ([MS-CFB]). A `Workbook` or `Book`
+  stream is an `.xls` and an `EncryptedPackage` stream a password-protected workbook, each refused with its message.
+  Refused as not a workbook: a sector size other than 512 or 4096, a chain that leaves the file, or one that comes
+  back on itself. The DIFAT is read only as far as the FAT sectors that place the file's sectors. A directory's loop
+  is found by counting its steps against the file's sector count, not by keeping every sector, so a crafted `.xls`
+  whose directory runs through every sector is read in under 0.1 MB. It still takes about 2 minutes at 2 GB
+  (INFERRED, linear from 13,000 sectors). The tests write their compound files by hand; olefile 0.47 lists the same
+  streams in them. Stream names are compared case-sensitively (review finding 6, kept).
+- **Sheets come from `xl/workbook.xml` and its `.rels`** (`excel.list_sheets`), read with `zipfile` and `ElementTree`.
+  Only a sheet whose relationship is a `worksheet` is listed, so a chart sheet isn't. `state` `hidden` and
+  `veryHidden` are both "hidden". A sheet with no name, or two sheets with one name, is refused as not a workbook. A
+  workbook with no worksheet is refused with "This workbook has no sheets with cells to read." (AC-28).
+- **The unpack limit is checked before any part is read,** on the sizes the ZIP's central directory states. More than
+  2 GB (2 × 1024³) is refused with AC-06's message. More than 200 times its size on disk gets its own message. The
+  ratio is to the size on disk, not the packed sizes the ZIP states, which a file could raise to hide a bomb (review
+  finding 4). `zipfile` stops a part at its stated size, then fails its CRC, so a part that understates is refused as
+  damaged. Since the extension also trusts a part's stated size (above), this limit should bound what `read_xlsx`
+  unpacks too [inferred; for DRIVN-67 to confirm when it reads a sheet].
+- **Damage is refused, never a 500.** Each of these is "This file isn't an Excel workbook, so it can't be read as
+  one.": a ZIP cut short, missing `xl/workbook.xml` or its `.rels`, garbled, with XML that won't parse, an entry
+  flagged encrypted, one packed with Deflate64, or a name flagged UTF-8 that isn't. A file gone or locked between the
+  checks is "DrivnX couldn't read this file.", without its path. `ElementTree` never fetches an external entity, and
+  nested or external entities are refused as not a workbook in 0.11 s (from the review). After the review's fixes,
+  20,000 random mutations each of `sales.xlsx` and a small `.xls` let no other exception through.
+- **Storage:** migration `0011_workbook_sheets` rebuilds `dataset`, so a sheet is a dataset with its position and
+  hidden flag, as a database's objects are (DRIVN-45). The first visible sheet starts chosen, or the first sheet if all
+  are hidden. `PUT /api/sources/{id}/sheets` saves the choice. The downgrade refuses a workspace that holds a
+  workbook's sheets: "This workspace has a workbook's sheets, so it stays at 0011."
+- **Profiling a workbook is refused** with 409, "Profiling a workbook isn't available yet.", until DRIVN-68
+  (`profile_runs_api.py`). The source-level preview and file-settings routes refuse it too.
+- **Not verified:** a real `.xls` or a real password-protected `.xlsx` (no tool here writes them); macOS and Windows
+  beyond CI, which passed on all three for PR #56.
+
 ## Parquet through `read_parquet` [measured unless marked]
 
 - **Metadata without scanning:** `parquet_file_metadata` (exact `num_rows`, `num_row_groups`, `created_by`,
@@ -293,7 +341,8 @@ Connecting a Parquet file (`sources_api.connect_source`) relies on the facts abo
 
 ## Open
 
-- **For DRIVN-60, before DRIVN-66 builds on it** (found 2026-11-28; the spec is unchanged):
+- **For DRIVN-60, before DRIVN-67 reads a sheet** (found 2026-11-28; the spec is unchanged, and DRIVN-66 read no
+  cell, so all of these are still open):
   - AC-04's majority rule counts each column's cells by kind, but `read_xlsx` can't say what kind of cell a value
     came from: a typed read converts every cell that casts (a number into a date, 0 or `yes` into a boolean), and
     `all_varchar` gives a date cell and a number the same text. Which cells count as not fitting, and how DrivnX
@@ -303,10 +352,12 @@ Connecting a Parquet file (`sources_api.connect_source`) relies on the facts abo
   - A header with an empty cell isn't detected and isn't cut at the gap, so such a sheet opens with the names `A1`,
     `B1`, … and its header as data, for the user to correct (AC-03).
   - A corrected range (AC-03) reads its empty rows as rows of NULLs, so they would count as rows.
-- A real `.xls` and a real password-protected `.xlsx` (only a made-up OLE header was tried).
+- A real `.xls` and a real password-protected `.xlsx`. DuckDB was only given a made-up OLE header, and DRIVN-66's
+  tests use compound files written by hand.
 - XLSX on macOS and Windows (CI runs the load; the behaviours above were run on Linux only).
 - **For DRIVN-60 AC-06, from the measurements** (the spec is unchanged): neither of its limits catches the 555 MB
-  unique-strings bomb (88×, under 2 GB), which took 654 MiB from a 6.3 MB file. A `memory_limit` on the connection
+  unique-strings bomb (88×, under 2 GB), which took 654 MiB from a 6.3 MB file. DRIVN-66 checks both limits as
+  AC-06 says, but reads no shared strings, so this is DRIVN-67's when it calls `read_xlsx`. A `memory_limit` on the connection
   that reads a workbook would bound memory whatever the ratio; which limit, and the message when it's hit, need
   deciding. A sheet under both limits can still take about 18 s a GB to read in full.
 - XLSX speed on a cold disk, on macOS and Windows, and with several threads (measured on one, on a RAM disk).

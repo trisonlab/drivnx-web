@@ -6,7 +6,7 @@ feature_revision: 1
 stories: [US-06]
 criteria: [AC-21, AC-22]
 blocked_by: [DRIVN-66]
-state: blocked
+state: ready
 external_key: DRIVN-71
 status: CONFIRMED
 ---

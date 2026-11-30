@@ -1,6 +1,6 @@
 schema: ai-skill-os/knowledge-graph/v1
 generated_by: ai-skills knowledge discover
-updated_at: '2026-11-29T03:32:30+00:00'
+updated_at: '2026-11-30T08:54:54+00:00'
 note: Index for retrieval only. Source files are the truth; follow the evidence.
 sources:
   .ai/knowledge/requirements/DRIVN-45.md: 021c964cae01690f64d4f984605da975da4a841869966c348c9aa5b87f4590a4
@@ -48,12 +48,12 @@ sources:
   .ai/knowledge/work/DRIVN-63.md: 952d26c549d4a4b544469407718194922c30402cdb50ce3ca50d0f199b200183
   .ai/knowledge/work/DRIVN-64.md: 3053f74e9d6f86b5a787c727a3800e099475cff3c2d51df33f2775d1cb8d70f7
   .ai/knowledge/work/DRIVN-65.md: 9e323b8230d0932717f753200b363d6b241df2f687db59f6d0c1a92ee77b2624
-  .ai/knowledge/work/DRIVN-66.md: 73f37cdd063551ff5470629db152fa072c9e1557671cdc94f84a1e547b0161b3
-  .ai/knowledge/work/DRIVN-67.md: 6350d739920e796f4e9808773d4439231d520ba81e20c09badf4b76fc619e55c
+  .ai/knowledge/work/DRIVN-66.md: 38da6db3dea6a6990838592e0a53df32f829a07e2b2e10a5a11c25631454cbbe
+  .ai/knowledge/work/DRIVN-67.md: c5ffd48645b048771cb58451fe7fec73c7fde05710a97809c96a4ab007924935
   .ai/knowledge/work/DRIVN-68.md: bbaefb4a5b4f22543e7750d5f3fe7f2d4d376994dc53c4156b748574e5189246
   .ai/knowledge/work/DRIVN-69.md: b22df54c7f632839db1411a18b71eb0dac7fb7adc2f285e7d15810da0ef254ee
   .ai/knowledge/work/DRIVN-70.md: a3a5287b03e4c87603de0646557c60c27fc11d09dbb7fd1b8dadc241b8e3c657
-  .ai/knowledge/work/DRIVN-71.md: cb82bf1703002c34e2adc1c44af6c09060db562716548c66db3a5910828a5462
+  .ai/knowledge/work/DRIVN-71.md: 1fe27494fdcf9e33946bbfe2a37cac7a9e9d097cdcfb005265abe02e1a0af880
   .ai/knowledge/work/DRIVN-72.md: 5b79ef9e78beeead6a15bfa912e2bb84610cebc16ac77ad9dc386b049a39e97e
   .ai/knowledge/work/DRIVN-73.md: 77f2b46dc7cb887b58b3c8e895ba5483d2850756cbc9c7314066020bf646d232
   .github/workflows/ci.yml: 2b422ab2802952f88c49aeb9a34c7a32659f1579b1f29183b3f2e87d29a74dd8
@@ -66,15 +66,15 @@ sources:
   apps/local-api/local_api/pages.py: fbf78409679f0f112fdceccbca97d8534ae8bf0957d1a7d88d8b4aa2bf5c66e7
   apps/local-api/local_api/postgres_api.py: 6f2fed4aea41b3e5f75fefcc9c73131b5ea3b3a8471fe61e3bc62661e7daa5a5
   apps/local-api/local_api/profile_jobs.py: a6468cb270bf14e08421500ddf7a8471627fd68ed8eeb4af00d37c0e760d2038
-  apps/local-api/local_api/profile_runs_api.py: a9623aa5a9e72b70d2c0cdcedc161d915df2aa0b598bbfbac51f9986abc6671d
+  apps/local-api/local_api/profile_runs_api.py: 11b8657c295c794e40a764c7b2b65c267689526de0e3561c8a1e3338ced961e9
   apps/local-api/local_api/session.py: 0f2f5f32a475a78c7a3a5bfbf65b2018e14cb0f07df458c5ee2e79ebd4c3bd3e
-  apps/local-api/local_api/sources_api.py: 35f415216cb754a31a7132bb8d007e73cb0db68be0d0b6d10f5c7be935d892a2
+  apps/local-api/local_api/sources_api.py: c31feeb22a777d27241d0cd7a894e29c4b5bdf9b09520c57cdcfd0e10d9b14b8
   apps/local-api/local_api/write_access.py: ac1d61941d589b92a3772d9c6044c34d8ab244c8456f0cfde6a186f96c8c8a3d
   apps/web/package.json: 92d1436bb27806562be2720b49bcfa93dca6f4adb818b57d2f0b8c02ec99381c
   apps/web/pnpm-lock.yaml: c9140539e3622a70d6a0d272593b22dc12a51e3ea75a816bfd33f52a89a2708b
   apps/web/src/App.test.tsx: 36a006ed9d0f3f257b0a0c2307a32cac9ec64959638d80179c4cb823bf6d26de
   apps/web/src/App.tsx: f1e501cbc1ac8153cc4436e05d80f706dc4187d82d0aee358c03a3ced8b923a8
-  apps/web/src/DataExplorer.tsx: 784102acf8aa38193a92dc9303c0f98752fcd8f3459a368a0f9e92424c204015
+  apps/web/src/DataExplorer.tsx: 74d1d086796914c3b8b1962d13171e2c1bb5c8b10e2f07a3752211b2ddd8826a
   apps/web/src/DatabaseObjects.test.tsx: 5837212c7736de100f8c43a7347f3ad5643f5fa9c7d47872e8151091c118c5f5
   apps/web/src/DatabaseObjects.tsx: 884504110bfe29a2248d808f5425b62388d90324e59deccb358ad8152e40f2a7
   apps/web/src/Findings.tsx: 7a8028c8bd0292ad0807c853c8598bd543104905608947d536cccc59fd6bb2e7
@@ -89,12 +89,14 @@ sources:
   apps/web/src/ProfileTab.test.tsx: b4bcc3250760d2acdcbbd03d41491da409cb5bc9d40e055935d8a2fcdb7ffb6e
   apps/web/src/ProfileTab.tsx: 1c31ca9f5eafc9baf29d22a0a4e7940148b394ff7105a462c75c5d7a49b4038c
   apps/web/src/SetupScreen.tsx: 2a9504d56277d388b0db5e0b7d29a68de334f4206e49900754bcd312a6070a1a
-  apps/web/src/Shell.tsx: b22e51ee199ecd88bd1bf51883a2ba7d4fd16a52f639336e58057068c615b272
+  apps/web/src/Shell.tsx: 972399eb6b62f3ddfdbbf43762651d7ffb57f809672d4f1fd5afa4a5ad96f39b
   apps/web/src/SourceDetails.tsx: ee7db3b3eb65efe04f6d73a05c0761bf3389b966ea1c264c2af07bb6d0dc5cce
   apps/web/src/SourceSettings.test.tsx: 30a5b3cb1616119bad5b1f693f757ff3e39f740047fa5ccbff52846b00c5f10d
   apps/web/src/SourceSettings.tsx: 6cafadf79d7f80ef8612aeb406f81c86a54989de643f1d447851bed65a473144
   apps/web/src/Sources.test.tsx: 4c7f0fd3414c1b293fd063045b3f2e64e4025a64f80fa8a41eb2b27e2793324d
-  apps/web/src/api.ts: 1e0f67b4ffb0cdd1800a6708bb96aaf04bf2395525eb78bb1368b2b4f5da320d
+  apps/web/src/XlsxDetails.test.tsx: 32211b73b290f86a18442d39438d4d031f30a04280f6d6b05a0ffe8380ccd391
+  apps/web/src/XlsxDetails.tsx: f38927f9c4126a1842644fcbc66f7e62b61026076ffc856045271daf178f13ed
+  apps/web/src/api.ts: ba54adcee52eb539ad8234863e9086c8765e728126274936301f111fb37461ba
   apps/web/src/main.tsx: a092eb0be7e15855ffc2d8cd35c780c063e9686c2d96689d54ff3ae14deabe4c
   apps/web/src/session.test.ts: bbf0598bb7989f8cf5597989a79b8f6cbccacb22f3fc8f43e804c92eb0f599a7
   apps/web/src/session.ts: 606b8ed83032ca43d62da07c2b90c3cdb5e761467e3cf1b4d907b0a96950aab4
@@ -108,15 +110,17 @@ sources:
   packages/artifacts/migrations/versions/0008_postgres_objects.py: cd5c37691dfdf146862f2c520f389c840e882e29bd89f34c5b095fb127ac48f2
   packages/artifacts/migrations/versions/0009_write_confirmation.py: 17bb86d9e3d1bdf6423249cd08b5b53e78ffb31ee607d34ae6f2ec73dd6ba694
   packages/artifacts/migrations/versions/0010_xlsx_parquet_sources.py: 5f54ba5838ebebc3a1b0bdfe726526de5251de585618b7e11f3335efcbf5f783
+  packages/artifacts/migrations/versions/0011_workbook_sheets.py: b9364b41702a9826b2e1d6034fb5a20c303a3b08c76df79cb98fe61b19e61bfa
   packages/artifacts/profiles.py: e7eb9eb1467ce17ac7459872045a4721b3b3974a5cd95267928fcc197f3f7f0b
   packages/artifacts/provenance.py: 006c59372b073c3aa223564142dd6f604a8667d07f5c00f427b9087cadb52be2
   packages/artifacts/review.py: b40549937662198677017d87fdd6dd3f0619ab6db892bf1d249be3bac657ecfc
   packages/artifacts/schema.py: 713e5b4a63502f907fa3ae6ff42ca3831660ec8d9f5834b157b88431e0bd58c6
   packages/artifacts/settings.py: f485bc3a90b6ba403d2377b93adc64737afefd8f837458e1b9b45a3cb4596289
-  packages/artifacts/sources.py: edc736475610d4412977aa762e404dca1a964636ef876553e6fc6ebe99da5857
+  packages/artifacts/sources.py: f41b2dd3ef51ce802625a4077f44c232da4d06496cdc92c89938b7af7ddfadaf
   packages/artifacts/store.py: 342da5f8686ec2f8672e296a7c51b803e9617a5e25b9e413d87028715a65c352
   packages/artifacts/workspace.py: 5eb2e1c2ea6fcc8a9d8bbec8b9c5245b5a12038714d6d32321c71b7d6d2513a0
   packages/connectors/csv_files.py: 085f4ed82bf8e147ad4b653ee8de548b3c939e6aa50734827a79ebfe47e30dad
+  packages/connectors/excel.py: 9be3211c2b6782e5dca151e80c7bae027a1b734dc617f8e362814ead4ad17a95
   packages/connectors/parquet_files.py: 9722dfa438ff41e74b061172926806c585924d71656990a818bf5e1500e5261c
   packages/connectors/postgres.py: 90639c84cdb0f66518916ff13d3f99b7a86c49308dbd0e1b33a0dd44f51fe318
   packages/domain/rules.py: 89408631af6ff6fa3fe1aca62cec27d623d74c0ff0e8be33bb8a7ae4b5337ffc
@@ -136,6 +140,7 @@ sources:
   tests/e2e/test_connect_csv.py: 472f658f353d708dd30867df8972e0e0184c1f6cf269536a8adc5c4e74844077
   tests/e2e/test_connect_parquet.py: 9f0a49ef5a31080b94a05faf76e904e18bb387e220a12fd056a5cee769c8a237
   tests/e2e/test_connect_postgres.py: 68f29984974853dec2fc086264f7d0cdf1f9ef5d4471a42789d8dbdd994eb439
+  tests/e2e/test_connect_xlsx.py: c5909cbd9e098abfb4464cadfdd6e53c3d0024b0a695ae9d51ae0d5eac592257
   tests/e2e/test_fast_profile.py: fd7364ec35995354e1bd8c3520e46a0cabe6438eb6baff54ea74d80f8c40df7e
   tests/e2e/test_findings.py: 32949f461a1f3916bfb9b04e11597e4b779fcd7a1355bfadd3cb8c23b2108449
   tests/e2e/test_first_launch.py: 503c86083b93556684fb70845408c85d98bfa865a4a24c997ce679f3aed243f3
@@ -174,7 +179,7 @@ sources:
   tests/integration/test_parquet_preview_api.py: 18a2af9220fad7044c5f572ab9fea0f193bca6cd228c45b743f085e78f563749
   tests/integration/test_parquet_profile.py: e312831bad5140533daa26f2ff35221d1d13413061a299df2bf28b6e8bb012d1
   tests/integration/test_parquet_results.py: 9b66a0b4f210c1260e59a4d47db57b4ed92ddc1101ec54953f636b4580b7d629
-  tests/integration/test_parquet_sources.py: a751e9ced00e6875738d12ef8a07a04f6f91bd114639e5ec3e0886f96250399a
+  tests/integration/test_parquet_sources.py: ecdced733568f06b359e325b443dfc043b882c00eaab84c8f54f597da60a6b84
   tests/integration/test_postgres_connect.py: 472b94bf547a4b59fbcd5f4c81e63d25346badbe8e61aa2677ded9cce66e3ab1
   tests/integration/test_postgres_discovery.py: 5aa94e626dbbce408320d111c2a4d9cb2308b18de5b939286851f1dabce5f284
   tests/integration/test_postgres_earlier_runs.py: f68efe2a933441fa9582d95b0e030127efc35d0db9ecc068f69e73f169c553c7
@@ -183,12 +188,12 @@ sources:
   tests/integration/test_postgres_fixture.py: 7e023eaa0cccdd6f4ec069ff0e075b21f0c04f4f0651d8d344caf62d67953e4a
   tests/integration/test_postgres_full_profile.py: 00611a1ca8d661882e00192e77cebccd3d9c197e3ce72004b5db6eb94d4e6172
   tests/integration/test_postgres_objects_api.py: 149b44a64d953f4f4041a7be677432719270f61fd5ec587febb21e0b9b909f81
-  tests/integration/test_postgres_objects_store.py: 67783fd5c46a5e7fad19f895b8136866ce146910845a98c862571f8360dff47b
+  tests/integration/test_postgres_objects_store.py: 9bfbad79e46bfe4366ad390fa273f34054fd8aab283c4e808d0ad2207a46ac55
   tests/integration/test_postgres_password_store.py: 1a8d5a8c601ce750c4b736e12fca0bf60dc31478247584750a723c40f1bd4396
   tests/integration/test_postgres_preview_api.py: 4aeec9e0f30a97db34367a7a216be861bb9b9eb3136fa571f7770ac9e5bc8c15
   tests/integration/test_postgres_profile_api.py: 675803bc548c930fb9c230cea5fa2410613dd5124249f6ffa91d232add257232
   tests/integration/test_postgres_reading.py: 383138ba0aff2b828b035f189b0f6bd7b4fefa3cf5dea03abc2a58e3ee33cde1
-  tests/integration/test_postgres_sources.py: 005839c74615d2823dc294e37d1c5774ff74529f7138adf4ec009a8b49c7fc5b
+  tests/integration/test_postgres_sources.py: af359eb33c6b6a01e7a611ff934d96449901c0b9dc3845c334d0134ba0be32c3
   tests/integration/test_postgres_sources_api.py: 1c2f4e137668f3d70b889bebf44cefa5ca1377164088f2a4cf4707ee6f528507
   tests/integration/test_postgres_stopping.py: ee5a6d8c256d2f0f3a200bdbe5ce6f9314b54de9b3da92b9ca601a8044b7c8a3
   tests/integration/test_postgres_values.py: 58d31f12a75ef92b300fb7f64325ebb9da3d7bdf6ddc2dda6bb7c5dacbf360de
@@ -210,6 +215,7 @@ sources:
   tests/integration/test_workspace.py: de25f5fea26ef96d2908084df976e1d548302c873662fd9ba563c2750be36801
   tests/integration/test_workspace_api.py: f7fdba34eb6f4a7aaf67265f387cbef0594ce4e49ea2145c4be7d0b4eca1e179
   tests/integration/test_workspace_store.py: a7ca332af81f6eba0dd074e26945c226da28def8d9e3bc4d85120df5bbd6c3c6
+  tests/integration/test_xlsx_sources.py: a528b93dfc41a9b04e232faa3be7e99b3cfd98c03ded7ebc17333ef57d405ae3
   tests/measure_large_csv.py: 27eb42346ad856d5e9a9ce972d637afab2d505345d6e9e10fba8ccdc1c989020
   tests/measure_large_parquet.py: b85e8428663309626a46b79536e0b013d352fc949484a360c6ebfe0919f1caf5
   tests/measure_postgres_sample.py: 6679a842ea6cb1e4f1030a91049b12d2e992abd242b3024e9dca5d6da40ecd22
@@ -1267,19 +1273,19 @@ nodes:
 - id: endpoint:GET /api/profile-runs
   kind: endpoint
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:486
+  - apps/local-api/local_api/profile_runs_api.py:491
 - id: endpoint:GET /api/profile-runs/{}
   kind: endpoint
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:490
+  - apps/local-api/local_api/profile_runs_api.py:495
 - id: endpoint:GET /api/profile-runs/{}/values
   kind: endpoint
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:689
+  - apps/local-api/local_api/profile_runs_api.py:694
 - id: endpoint:GET /api/sources
   kind: endpoint
   evidence:
-  - apps/local-api/local_api/sources_api.py:256
+  - apps/local-api/local_api/sources_api.py:341
 - id: endpoint:GET /api/sources/{}/objects
   kind: endpoint
   evidence:
@@ -1295,7 +1301,7 @@ nodes:
 - id: endpoint:GET /api/sources/{}/rows
   kind: endpoint
   evidence:
-  - apps/local-api/local_api/sources_api.py:410
+  - apps/local-api/local_api/sources_api.py:553
 - id: endpoint:GET /api/workspace
   kind: endpoint
   evidence:
@@ -1303,15 +1309,15 @@ nodes:
 - id: endpoint:POST /api/profile-runs
   kind: endpoint
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:433
+  - apps/local-api/local_api/profile_runs_api.py:436
 - id: endpoint:POST /api/profile-runs/{}/cancel
   kind: endpoint
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:478
+  - apps/local-api/local_api/profile_runs_api.py:483
 - id: endpoint:POST /api/sources
   kind: endpoint
   evidence:
-  - apps/local-api/local_api/sources_api.py:267
+  - apps/local-api/local_api/sources_api.py:350
 - id: endpoint:POST /api/sources/postgres
   kind: endpoint
   evidence:
@@ -1339,7 +1345,11 @@ nodes:
 - id: endpoint:PUT /api/sources/{}/settings
   kind: endpoint
   evidence:
-  - apps/local-api/local_api/sources_api.py:358
+  - apps/local-api/local_api/sources_api.py:499
+- id: endpoint:PUT /api/sources/{}/sheets
+  kind: endpoint
+  evidence:
+  - apps/local-api/local_api/sources_api.py:483
 - id: endpoint:PUT /api/workspace
   kind: endpoint
   evidence:
@@ -1520,6 +1530,14 @@ nodes:
   kind: module
   evidence:
   - apps/web/src/Sources.test.tsx:1
+- id: module:apps/web/src/XlsxDetails.test.tsx
+  kind: module
+  evidence:
+  - apps/web/src/XlsxDetails.test.tsx:1
+- id: module:apps/web/src/XlsxDetails.tsx
+  kind: module
+  evidence:
+  - apps/web/src/XlsxDetails.tsx:1
 - id: module:apps/web/src/api.ts
   kind: module
   evidence:
@@ -1568,6 +1586,10 @@ nodes:
   kind: module
   evidence:
   - packages/artifacts/migrations/versions/0010_xlsx_parquet_sources.py:1
+- id: module:packages/artifacts/migrations/versions/0011_workbook_sheets.py
+  kind: module
+  evidence:
+  - packages/artifacts/migrations/versions/0011_workbook_sheets.py:1
 - id: module:packages/artifacts/profiles.py
   kind: module
   evidence:
@@ -1604,6 +1626,10 @@ nodes:
   kind: module
   evidence:
   - packages/connectors/csv_files.py:1
+- id: module:packages/connectors/excel.py
+  kind: module
+  evidence:
+  - packages/connectors/excel.py:1
 - id: module:packages/connectors/parquet_files.py
   kind: module
   evidence:
@@ -1676,6 +1702,10 @@ nodes:
   kind: module
   evidence:
   - tests/e2e/test_connect_postgres.py:1
+- id: module:tests/e2e/test_connect_xlsx.py
+  kind: module
+  evidence:
+  - tests/e2e/test_connect_xlsx.py:1
 - id: module:tests/e2e/test_fast_profile.py
   kind: module
   evidence:
@@ -1972,6 +2002,10 @@ nodes:
   kind: module
   evidence:
   - tests/integration/test_workspace_store.py:1
+- id: module:tests/integration/test_xlsx_sources.py
+  kind: module
+  evidence:
+  - tests/integration/test_xlsx_sources.py:1
 - id: module:tests/measure_large_csv.py
   kind: module
   evidence:
@@ -2499,14 +2533,14 @@ nodes:
   evidence:
   - .ai/knowledge/work/DRIVN-66.md
   title: 'XLSX: connect, list and choose sheets'
-  state: blocked
+  state: done
   external_key: DRIVN-66
 - id: ticket:DRIVN-67
   kind: ticket
   evidence:
   - .ai/knowledge/work/DRIVN-67.md
   title: 'XLSX: a sheet''s range, header, types and preview'
-  state: blocked
+  state: ready
   external_key: DRIVN-67
 - id: ticket:DRIVN-68
   kind: ticket
@@ -2534,7 +2568,7 @@ nodes:
   evidence:
   - .ai/knowledge/work/DRIVN-71.md
   title: Recent and Pinned
-  state: blocked
+  state: ready
   external_key: DRIVN-71
 - id: ticket:DRIVN-72
   kind: ticket
@@ -4074,153 +4108,184 @@ edges:
   to: endpoint:GET /api/profile-runs
   status: INFERRED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:486
+  - apps/local-api/local_api/profile_runs_api.py:491
   note: router path; a prefix added where it is mounted (include_router/register_blueprint) is not resolved
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: exposes
   to: endpoint:GET /api/profile-runs/{}
   status: INFERRED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:490
+  - apps/local-api/local_api/profile_runs_api.py:495
   note: router path; a prefix added where it is mounted (include_router/register_blueprint) is not resolved
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: exposes
   to: endpoint:GET /api/profile-runs/{}/values
   status: INFERRED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:689
+  - apps/local-api/local_api/profile_runs_api.py:694
   note: router path; a prefix added where it is mounted (include_router/register_blueprint) is not resolved
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: exposes
   to: endpoint:POST /api/profile-runs
   status: INFERRED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:433
+  - apps/local-api/local_api/profile_runs_api.py:436
   note: router path; a prefix added where it is mounted (include_router/register_blueprint) is not resolved
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: exposes
   to: endpoint:POST /api/profile-runs/{}/cancel
   status: INFERRED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:478
+  - apps/local-api/local_api/profile_runs_api.py:483
   note: router path; a prefix added where it is mounted (include_router/register_blueprint) is not resolved
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: implements
   to: criterion:DRIVN-45/AC-28
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:698
+  - apps/local-api/local_api/profile_runs_api.py:703
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: implements
   to: criterion:DRIVN-60/AC-14
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:698
+  - apps/local-api/local_api/profile_runs_api.py:703
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: implements
   to: ticket:DRIVN-51
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:352
+  - apps/local-api/local_api/profile_runs_api.py:355
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: implements
   to: ticket:DRIVN-53
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:111
-  - apps/local-api/local_api/profile_runs_api.py:352
-  - apps/local-api/local_api/profile_runs_api.py:550
+  - apps/local-api/local_api/profile_runs_api.py:114
+  - apps/local-api/local_api/profile_runs_api.py:355
+  - apps/local-api/local_api/profile_runs_api.py:555
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: implements
   to: ticket:DRIVN-56
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:162
-  - apps/local-api/local_api/profile_runs_api.py:206
-  - apps/local-api/local_api/profile_runs_api.py:600
-  - apps/local-api/local_api/profile_runs_api.py:660
+  - apps/local-api/local_api/profile_runs_api.py:165
+  - apps/local-api/local_api/profile_runs_api.py:209
+  - apps/local-api/local_api/profile_runs_api.py:605
+  - apps/local-api/local_api/profile_runs_api.py:665
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: implements
   to: ticket:DRIVN-63
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:413
+  - apps/local-api/local_api/profile_runs_api.py:416
+- from: module:apps/local-api/local_api/profile_runs_api.py
+  rel: implements
+  to: ticket:DRIVN-68
+  status: CONFIRMED
+  evidence:
+  - apps/local-api/local_api/profile_runs_api.py:80
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: imports
   to: module:apps/local-api/local_api/pages.py
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:60
+  - apps/local-api/local_api/profile_runs_api.py:61
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: imports
   to: module:apps/local-api/local_api/postgres_api.py
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:61
+  - apps/local-api/local_api/profile_runs_api.py:62
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: imports
   to: module:apps/local-api/local_api/profile_jobs.py
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:42
+  - apps/local-api/local_api/profile_runs_api.py:43
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: imports
   to: module:apps/local-api/local_api/sources_api.py
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:68
+  - apps/local-api/local_api/profile_runs_api.py:69
 - from: module:apps/local-api/local_api/profile_runs_api.py
   rel: imports
   to: module:apps/local-api/local_api/write_access.py
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/profile_runs_api.py:74
+  - apps/local-api/local_api/profile_runs_api.py:75
 - from: module:apps/local-api/local_api/sources_api.py
   rel: exposes
   to: endpoint:GET /api/sources
   status: INFERRED
   evidence:
-  - apps/local-api/local_api/sources_api.py:256
+  - apps/local-api/local_api/sources_api.py:341
   note: router path; a prefix added where it is mounted (include_router/register_blueprint) is not resolved
 - from: module:apps/local-api/local_api/sources_api.py
   rel: exposes
   to: endpoint:GET /api/sources/{}/rows
   status: INFERRED
   evidence:
-  - apps/local-api/local_api/sources_api.py:410
+  - apps/local-api/local_api/sources_api.py:553
   note: router path; a prefix added where it is mounted (include_router/register_blueprint) is not resolved
 - from: module:apps/local-api/local_api/sources_api.py
   rel: exposes
   to: endpoint:POST /api/sources
   status: INFERRED
   evidence:
-  - apps/local-api/local_api/sources_api.py:267
+  - apps/local-api/local_api/sources_api.py:350
   note: router path; a prefix added where it is mounted (include_router/register_blueprint) is not resolved
 - from: module:apps/local-api/local_api/sources_api.py
   rel: exposes
   to: endpoint:PUT /api/sources/{}/settings
   status: INFERRED
   evidence:
-  - apps/local-api/local_api/sources_api.py:358
+  - apps/local-api/local_api/sources_api.py:499
   note: router path; a prefix added where it is mounted (include_router/register_blueprint) is not resolved
+- from: module:apps/local-api/local_api/sources_api.py
+  rel: exposes
+  to: endpoint:PUT /api/sources/{}/sheets
+  status: INFERRED
+  evidence:
+  - apps/local-api/local_api/sources_api.py:483
+  note: router path; a prefix added where it is mounted (include_router/register_blueprint) is not resolved
+- from: module:apps/local-api/local_api/sources_api.py
+  rel: implements
+  to: criterion:DRIVN-60/AC-02
+  status: CONFIRMED
+  evidence:
+  - apps/local-api/local_api/sources_api.py:485
+- from: module:apps/local-api/local_api/sources_api.py
+  rel: implements
+  to: criterion:DRIVN-60/AC-28
+  status: CONFIRMED
+  evidence:
+  - apps/local-api/local_api/sources_api.py:90
 - from: module:apps/local-api/local_api/sources_api.py
   rel: implements
   to: ticket:DRIVN-50
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/sources_api.py:62
+  - apps/local-api/local_api/sources_api.py:77
+- from: module:apps/local-api/local_api/sources_api.py
+  rel: implements
+  to: ticket:DRIVN-67
+  status: CONFIRMED
+  evidence:
+  - apps/local-api/local_api/sources_api.py:79
 - from: module:apps/local-api/local_api/sources_api.py
   rel: imports
   to: module:apps/local-api/local_api/pages.py
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/sources_api.py:47
+  - apps/local-api/local_api/sources_api.py:62
 - from: module:apps/local-api/local_api/sources_api.py
   rel: imports
   to: module:apps/local-api/local_api/postgres_api.py
   status: CONFIRMED
   evidence:
-  - apps/local-api/local_api/sources_api.py:54
+  - apps/local-api/local_api/sources_api.py:69
 - from: module:apps/local-api/local_api/write_access.py
   rel: implements
   to: criterion:DRIVN-45/AC-16
@@ -5291,7 +5356,13 @@ edges:
   to: ticket:DRIVN-50
   status: CONFIRMED
   evidence:
-  - apps/web/src/Shell.tsx:82
+  - apps/web/src/Shell.tsx:83
+- from: module:apps/web/src/Shell.tsx
+  rel: implements
+  to: ticket:DRIVN-67
+  status: CONFIRMED
+  evidence:
+  - apps/web/src/Shell.tsx:93
 - from: module:apps/web/src/Shell.tsx
   rel: imports
   to: module:apps/web/src/DataExplorer.tsx
@@ -5334,6 +5405,12 @@ edges:
   status: CONFIRMED
   evidence:
   - apps/web/src/Shell.tsx:10
+- from: module:apps/web/src/Shell.tsx
+  rel: imports
+  to: module:apps/web/src/XlsxDetails.tsx
+  status: CONFIRMED
+  evidence:
+  - apps/web/src/Shell.tsx:11
 - from: module:apps/web/src/Shell.tsx
   rel: imports
   to: module:apps/web/src/api.ts
@@ -5478,84 +5555,147 @@ edges:
   status: CONFIRMED
   evidence:
   - apps/web/src/Sources.test.tsx:104
+- from: module:apps/web/src/XlsxDetails.test.tsx
+  rel: imports
+  to: module:apps/web/src/App.tsx
+  status: CONFIRMED
+  evidence:
+  - apps/web/src/XlsxDetails.test.tsx:5
+- from: module:apps/web/src/XlsxDetails.test.tsx
+  rel: verifies
+  to: criterion:DRIVN-60/AC-01
+  status: CONFIRMED
+  evidence:
+  - apps/web/src/XlsxDetails.test.tsx:84
+  - apps/web/src/XlsxDetails.test.tsx:95
+- from: module:apps/web/src/XlsxDetails.test.tsx
+  rel: verifies
+  to: criterion:DRIVN-60/AC-02
+  status: CONFIRMED
+  evidence:
+  - apps/web/src/XlsxDetails.test.tsx:109
+  - apps/web/src/XlsxDetails.test.tsx:123
+  - apps/web/src/XlsxDetails.test.tsx:140
+- from: module:apps/web/src/XlsxDetails.test.tsx
+  rel: verifies
+  to: ticket:DRIVN-66
+  status: CONFIRMED
+  evidence:
+  - apps/web/src/XlsxDetails.test.tsx:14
+- from: module:apps/web/src/XlsxDetails.tsx
+  rel: implements
+  to: criterion:DRIVN-60/AC-01
+  status: CONFIRMED
+  evidence:
+  - apps/web/src/XlsxDetails.tsx:13
+- from: module:apps/web/src/XlsxDetails.tsx
+  rel: imports
+  to: module:apps/web/src/DataExplorer.tsx
+  status: CONFIRMED
+  evidence:
+  - apps/web/src/XlsxDetails.tsx:4
+- from: module:apps/web/src/XlsxDetails.tsx
+  rel: imports
+  to: module:apps/web/src/api.ts
+  status: CONFIRMED
+  evidence:
+  - apps/web/src/XlsxDetails.tsx:3
+- from: module:apps/web/src/XlsxDetails.tsx
+  rel: imports
+  to: module:apps/web/src/sourceFormat.ts
+  status: CONFIRMED
+  evidence:
+  - apps/web/src/XlsxDetails.tsx:5
 - from: module:apps/web/src/api.ts
   rel: implements
   to: criterion:DRIVN-45/AC-01
   status: CONFIRMED
   evidence:
-  - apps/web/src/api.ts:138
+  - apps/web/src/api.ts:157
 - from: module:apps/web/src/api.ts
   rel: implements
   to: criterion:DRIVN-45/AC-04
   status: CONFIRMED
   evidence:
-  - apps/web/src/api.ts:76
-  - apps/web/src/api.ts:217
+  - apps/web/src/api.ts:95
+  - apps/web/src/api.ts:236
 - from: module:apps/web/src/api.ts
   rel: implements
   to: criterion:DRIVN-45/AC-08
   status: CONFIRMED
   evidence:
-  - apps/web/src/api.ts:225
+  - apps/web/src/api.ts:244
 - from: module:apps/web/src/api.ts
   rel: implements
   to: criterion:DRIVN-45/AC-12
   status: CONFIRMED
   evidence:
-  - apps/web/src/api.ts:328
+  - apps/web/src/api.ts:357
 - from: module:apps/web/src/api.ts
   rel: implements
   to: criterion:DRIVN-45/AC-16
   status: CONFIRMED
   evidence:
-  - apps/web/src/api.ts:373
-  - apps/web/src/api.ts:483
-  - apps/web/src/api.ts:531
+  - apps/web/src/api.ts:402
+  - apps/web/src/api.ts:512
+  - apps/web/src/api.ts:560
 - from: module:apps/web/src/api.ts
   rel: implements
   to: criterion:DRIVN-45/AC-17
   status: CONFIRMED
   evidence:
-  - apps/web/src/api.ts:371
+  - apps/web/src/api.ts:400
 - from: module:apps/web/src/api.ts
   rel: implements
   to: criterion:DRIVN-45/AC-18
   status: CONFIRMED
   evidence:
-  - apps/web/src/api.ts:398
+  - apps/web/src/api.ts:427
 - from: module:apps/web/src/api.ts
   rel: implements
   to: criterion:DRIVN-45/AC-20
   status: CONFIRMED
   evidence:
-  - apps/web/src/api.ts:405
-  - apps/web/src/api.ts:536
+  - apps/web/src/api.ts:434
+  - apps/web/src/api.ts:565
 - from: module:apps/web/src/api.ts
   rel: implements
   to: criterion:DRIVN-45/AC-31
   status: CONFIRMED
   evidence:
-  - apps/web/src/api.ts:376
+  - apps/web/src/api.ts:405
 - from: module:apps/web/src/api.ts
   rel: implements
   to: criterion:DRIVN-45/AC-32
   status: CONFIRMED
   evidence:
-  - apps/web/src/api.ts:410
+  - apps/web/src/api.ts:439
+- from: module:apps/web/src/api.ts
+  rel: implements
+  to: criterion:DRIVN-60/AC-02
+  status: CONFIRMED
+  evidence:
+  - apps/web/src/api.ts:322
 - from: module:apps/web/src/api.ts
   rel: implements
   to: ticket:DRIVN-56
   status: CONFIRMED
   evidence:
-  - apps/web/src/api.ts:401
-  - apps/web/src/api.ts:438
-  - apps/web/src/api.ts:468
+  - apps/web/src/api.ts:430
+  - apps/web/src/api.ts:467
+  - apps/web/src/api.ts:497
 - from: module:apps/web/src/api.ts
   rel: implements
   to: ticket:DRIVN-61
   status: CONFIRMED
   evidence:
   - apps/web/src/api.ts:59
+- from: module:apps/web/src/api.ts
+  rel: implements
+  to: ticket:DRIVN-66
+  status: CONFIRMED
+  evidence:
+  - apps/web/src/api.ts:74
 - from: module:apps/web/src/main.tsx
   rel: imports
   to: module:apps/web/src/App.tsx
@@ -5618,6 +5758,18 @@ edges:
   status: CONFIRMED
   evidence:
   - packages/artifacts/migrations/versions/0010_xlsx_parquet_sources.py:1
+- from: module:packages/artifacts/migrations/versions/0011_workbook_sheets.py
+  rel: implements
+  to: criterion:DRIVN-45/AC-10
+  status: CONFIRMED
+  evidence:
+  - packages/artifacts/migrations/versions/0011_workbook_sheets.py:70
+- from: module:packages/artifacts/migrations/versions/0011_workbook_sheets.py
+  rel: implements
+  to: ticket:DRIVN-66
+  status: CONFIRMED
+  evidence:
+  - packages/artifacts/migrations/versions/0011_workbook_sheets.py:1
 - from: module:packages/artifacts/profiles.py
   rel: implements
   to: ticket:DRIVN-51
@@ -5714,7 +5866,7 @@ edges:
   to: criterion:DRIVN-45/AC-26
   status: CONFIRMED
   evidence:
-  - packages/artifacts/sources.py:586
+  - packages/artifacts/sources.py:680
 - from: module:packages/artifacts/sources.py
   rel: imports
   to: module:packages/artifacts/profiles.py
@@ -5745,6 +5897,19 @@ edges:
   status: CONFIRMED
   evidence:
   - packages/artifacts/workspace.py:20
+- from: module:packages/connectors/excel.py
+  rel: implements
+  to: criterion:DRIVN-60/AC-29
+  status: INFERRED
+  evidence:
+  - packages/connectors/excel.py:15
+  note: bare AC-29; the file names only DRIVN-60
+- from: module:packages/connectors/excel.py
+  rel: implements
+  to: ticket:DRIVN-67
+  status: CONFIRMED
+  evidence:
+  - packages/connectors/excel.py:136
 - from: module:packages/connectors/parquet_files.py
   rel: implements
   to: criterion:DRIVN-60/AC-07
@@ -6235,6 +6400,43 @@ edges:
   status: CONFIRMED
   evidence:
   - tests/e2e/test_connect_postgres.py:162
+- from: module:tests/e2e/test_connect_xlsx.py
+  rel: imports
+  to: module:tests/conftest.py
+  status: CONFIRMED
+  evidence:
+  - tests/e2e/test_connect_xlsx.py:8
+- from: module:tests/e2e/test_connect_xlsx.py
+  rel: imports
+  to: module:tests/e2e/test_accessibility.py
+  status: CONFIRMED
+  evidence:
+  - tests/e2e/test_connect_xlsx.py:10
+- from: module:tests/e2e/test_connect_xlsx.py
+  rel: imports
+  to: module:tests/e2e/test_connect_csv.py
+  status: CONFIRMED
+  evidence:
+  - tests/e2e/test_connect_xlsx.py:11
+- from: module:tests/e2e/test_connect_xlsx.py
+  rel: imports
+  to: module:tests/integration/test_xlsx_sources.py
+  status: CONFIRMED
+  evidence:
+  - tests/e2e/test_connect_xlsx.py:9
+- from: module:tests/e2e/test_connect_xlsx.py
+  rel: verifies
+  to: criterion:DRIVN-60/AC-01
+  status: CONFIRMED
+  evidence:
+  - tests/e2e/test_connect_xlsx.py:1
+  - tests/e2e/test_connect_xlsx.py:23
+- from: module:tests/e2e/test_connect_xlsx.py
+  rel: verifies
+  to: ticket:DRIVN-66
+  status: CONFIRMED
+  evidence:
+  - tests/e2e/test_connect_xlsx.py:1
 - from: module:tests/e2e/test_fast_profile.py
   rel: imports
   to: module:tests/conftest.py
@@ -8627,76 +8829,76 @@ edges:
   status: CONFIRMED
   evidence:
   - tests/integration/test_postgres_objects_store.py:1
-  - tests/integration/test_postgres_objects_store.py:130
-  - tests/integration/test_postgres_objects_store.py:177
-  - tests/integration/test_postgres_objects_store.py:331
-  - tests/integration/test_postgres_objects_store.py:363
+  - tests/integration/test_postgres_objects_store.py:133
+  - tests/integration/test_postgres_objects_store.py:180
+  - tests/integration/test_postgres_objects_store.py:334
+  - tests/integration/test_postgres_objects_store.py:366
 - from: module:tests/integration/test_postgres_objects_store.py
   rel: verifies
   to: criterion:DRIVN-45/AC-09
   status: CONFIRMED
   evidence:
-  - tests/integration/test_postgres_objects_store.py:300
-  - tests/integration/test_postgres_objects_store.py:393
+  - tests/integration/test_postgres_objects_store.py:303
+  - tests/integration/test_postgres_objects_store.py:396
 - from: module:tests/integration/test_postgres_objects_store.py
   rel: verifies
   to: criterion:DRIVN-45/AC-10
   status: CONFIRMED
   evidence:
-  - tests/integration/test_postgres_objects_store.py:274
-  - tests/integration/test_postgres_objects_store.py:469
-  - tests/integration/test_postgres_objects_store.py:618
-  - tests/integration/test_postgres_objects_store.py:652
-  - tests/integration/test_postgres_objects_store.py:667
+  - tests/integration/test_postgres_objects_store.py:277
+  - tests/integration/test_postgres_objects_store.py:472
+  - tests/integration/test_postgres_objects_store.py:621
+  - tests/integration/test_postgres_objects_store.py:655
+  - tests/integration/test_postgres_objects_store.py:670
 - from: module:tests/integration/test_postgres_objects_store.py
   rel: verifies
   to: criterion:DRIVN-45/AC-11
   status: CONFIRMED
   evidence:
-  - tests/integration/test_postgres_objects_store.py:429
-  - tests/integration/test_postgres_objects_store.py:457
+  - tests/integration/test_postgres_objects_store.py:432
+  - tests/integration/test_postgres_objects_store.py:460
 - from: module:tests/integration/test_postgres_objects_store.py
   rel: verifies
   to: criterion:DRIVN-45/AC-13
   status: CONFIRMED
   evidence:
-  - tests/integration/test_postgres_objects_store.py:512
-  - tests/integration/test_postgres_objects_store.py:554
-  - tests/integration/test_postgres_objects_store.py:586
-  - tests/integration/test_postgres_objects_store.py:684
-  - tests/integration/test_postgres_objects_store.py:737
-  - tests/integration/test_postgres_objects_store.py:754
+  - tests/integration/test_postgres_objects_store.py:515
+  - tests/integration/test_postgres_objects_store.py:557
+  - tests/integration/test_postgres_objects_store.py:589
+  - tests/integration/test_postgres_objects_store.py:687
+  - tests/integration/test_postgres_objects_store.py:740
+  - tests/integration/test_postgres_objects_store.py:757
 - from: module:tests/integration/test_postgres_objects_store.py
   rel: verifies
   to: criterion:DRIVN-45/AC-17
   status: CONFIRMED
   evidence:
-  - tests/integration/test_postgres_objects_store.py:765
+  - tests/integration/test_postgres_objects_store.py:768
 - from: module:tests/integration/test_postgres_objects_store.py
   rel: verifies
   to: criterion:DRIVN-45/AC-18
   status: CONFIRMED
   evidence:
-  - tests/integration/test_postgres_objects_store.py:701
+  - tests/integration/test_postgres_objects_store.py:704
 - from: module:tests/integration/test_postgres_objects_store.py
   rel: verifies
   to: criterion:DRIVN-45/AC-31
   status: CONFIRMED
   evidence:
-  - tests/integration/test_postgres_objects_store.py:784
+  - tests/integration/test_postgres_objects_store.py:787
 - from: module:tests/integration/test_postgres_objects_store.py
   rel: verifies
   to: ticket:DRIVN-49
   status: CONFIRMED
   evidence:
   - tests/integration/test_postgres_objects_store.py:2
-  - tests/integration/test_postgres_objects_store.py:652
+  - tests/integration/test_postgres_objects_store.py:655
 - from: module:tests/integration/test_postgres_objects_store.py
   rel: verifies
   to: ticket:DRIVN-51
   status: CONFIRMED
   evidence:
-  - tests/integration/test_postgres_objects_store.py:771
+  - tests/integration/test_postgres_objects_store.py:774
 - from: module:tests/integration/test_postgres_password_store.py
   rel: imports
   to: module:tests/conftest.py
@@ -8980,25 +9182,25 @@ edges:
   to: criterion:DRIVN-45/AC-01
   status: CONFIRMED
   evidence:
-  - tests/integration/test_postgres_sources.py:205
+  - tests/integration/test_postgres_sources.py:209
 - from: module:tests/integration/test_postgres_sources.py
   rel: verifies
   to: criterion:DRIVN-45/AC-02
   status: CONFIRMED
   evidence:
   - tests/integration/test_postgres_sources.py:1
-  - tests/integration/test_postgres_sources.py:87
-  - tests/integration/test_postgres_sources.py:119
-  - tests/integration/test_postgres_sources.py:141
-  - tests/integration/test_postgres_sources.py:189
+  - tests/integration/test_postgres_sources.py:89
+  - tests/integration/test_postgres_sources.py:123
+  - tests/integration/test_postgres_sources.py:145
+  - tests/integration/test_postgres_sources.py:193
 - from: module:tests/integration/test_postgres_sources.py
   rel: verifies
   to: criterion:DRIVN-45/AC-16
   status: CONFIRMED
   evidence:
-  - tests/integration/test_postgres_sources.py:218
-  - tests/integration/test_postgres_sources.py:267
-  - tests/integration/test_postgres_sources.py:296
+  - tests/integration/test_postgres_sources.py:222
+  - tests/integration/test_postgres_sources.py:271
+  - tests/integration/test_postgres_sources.py:300
 - from: module:tests/integration/test_postgres_sources.py
   rel: verifies
   to: ticket:DRIVN-47
@@ -9011,7 +9213,7 @@ edges:
   status: CONFIRMED
   evidence:
   - tests/integration/test_postgres_sources.py:2
-  - tests/integration/test_postgres_sources.py:255
+  - tests/integration/test_postgres_sources.py:259
 - from: module:tests/integration/test_postgres_sources_api.py
   rel: imports
   to: module:tests/conftest.py
@@ -10154,6 +10356,187 @@ edges:
   status: CONFIRMED
   evidence:
   - tests/integration/test_workspace_store.py:110
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: imports
+  to: module:tests/conftest.py
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:19
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: imports
+  to: module:tests/integration/test_credential_store.py
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:20
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: imports
+  to: module:tests/integration/test_parquet_sources.py
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:21
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: imports
+  to: module:tests/integration/test_session.py
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:22
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: criterion:DRIVN-60/AC-01
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:1
+  - tests/integration/test_xlsx_sources.py:96
+  - tests/integration/test_xlsx_sources.py:152
+  - tests/integration/test_xlsx_sources.py:173
+  - tests/integration/test_xlsx_sources.py:184
+  - tests/integration/test_xlsx_sources.py:201
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: criterion:DRIVN-60/AC-02
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:215
+  - tests/integration/test_xlsx_sources.py:241
+  - tests/integration/test_xlsx_sources.py:259
+  - tests/integration/test_xlsx_sources.py:271
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: criterion:DRIVN-60/AC-06
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:292
+  - tests/integration/test_xlsx_sources.py:404
+  - tests/integration/test_xlsx_sources.py:415
+  - tests/integration/test_xlsx_sources.py:517
+  - tests/integration/test_xlsx_sources.py:527
+  - tests/integration/test_xlsx_sources.py:538
+  - tests/integration/test_xlsx_sources.py:556
+  - tests/integration/test_xlsx_sources.py:569
+  - tests/integration/test_xlsx_sources.py:616
+  - tests/integration/test_xlsx_sources.py:665
+  - tests/integration/test_xlsx_sources.py:676
+  - tests/integration/test_xlsx_sources.py:694
+  - tests/integration/test_xlsx_sources.py:711
+  - tests/integration/test_xlsx_sources.py:722
+  - tests/integration/test_xlsx_sources.py:738
+  - tests/integration/test_xlsx_sources.py:761
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: criterion:DRIVN-60/AC-26
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:791
+  - tests/integration/test_xlsx_sources.py:817
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: criterion:DRIVN-60/AC-28
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:782
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: criterion:DRIVN-60/AC-29
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:833
+  - tests/integration/test_xlsx_sources.py:848
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: criterion:DRIVN-8/AC-01
+  status: INFERRED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:1
+  - tests/integration/test_xlsx_sources.py:96
+  - tests/integration/test_xlsx_sources.py:152
+  - tests/integration/test_xlsx_sources.py:173
+  - tests/integration/test_xlsx_sources.py:184
+  - tests/integration/test_xlsx_sources.py:201
+  note: bare AC-01; the file names only DRIVN-8
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: criterion:DRIVN-8/AC-02
+  status: INFERRED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:1
+  - tests/integration/test_xlsx_sources.py:215
+  - tests/integration/test_xlsx_sources.py:241
+  - tests/integration/test_xlsx_sources.py:259
+  - tests/integration/test_xlsx_sources.py:271
+  note: bare AC-02; the file names only DRIVN-8
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: criterion:DRIVN-8/AC-06
+  status: INFERRED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:1
+  - tests/integration/test_xlsx_sources.py:292
+  - tests/integration/test_xlsx_sources.py:404
+  - tests/integration/test_xlsx_sources.py:415
+  - tests/integration/test_xlsx_sources.py:517
+  - tests/integration/test_xlsx_sources.py:527
+  - tests/integration/test_xlsx_sources.py:538
+  - tests/integration/test_xlsx_sources.py:556
+  - tests/integration/test_xlsx_sources.py:569
+  - tests/integration/test_xlsx_sources.py:616
+  - tests/integration/test_xlsx_sources.py:665
+  - tests/integration/test_xlsx_sources.py:676
+  - tests/integration/test_xlsx_sources.py:694
+  - tests/integration/test_xlsx_sources.py:711
+  - tests/integration/test_xlsx_sources.py:722
+  - tests/integration/test_xlsx_sources.py:738
+  - tests/integration/test_xlsx_sources.py:761
+  note: bare AC-06; the file names only DRIVN-8
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: criterion:DRIVN-8/AC-26
+  status: INFERRED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:1
+  - tests/integration/test_xlsx_sources.py:791
+  - tests/integration/test_xlsx_sources.py:817
+  note: bare AC-26; the file names only DRIVN-8
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: criterion:DRIVN-8/AC-28
+  status: INFERRED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:2
+  - tests/integration/test_xlsx_sources.py:782
+  note: bare AC-28; the file names only DRIVN-8
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: criterion:DRIVN-8/AC-29
+  status: INFERRED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:2
+  - tests/integration/test_xlsx_sources.py:833
+  - tests/integration/test_xlsx_sources.py:848
+  note: bare AC-29; the file names only DRIVN-8
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: ticket:DRIVN-66
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:2
+  - tests/integration/test_xlsx_sources.py:416
+  - tests/integration/test_xlsx_sources.py:540
+  - tests/integration/test_xlsx_sources.py:557
+  - tests/integration/test_xlsx_sources.py:570
+  - tests/integration/test_xlsx_sources.py:723
+  - tests/integration/test_xlsx_sources.py:875
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: ticket:DRIVN-67
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:185
+- from: module:tests/integration/test_xlsx_sources.py
+  rel: verifies
+  to: ticket:DRIVN-68
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_xlsx_sources.py:201
 - from: module:tests/measure_large_parquet.py
   rel: imports
   to: module:tests/measure_large_csv.py
@@ -11565,6 +11948,12 @@ edges:
 - from: ticket:DRIVN-67
   rel: covers
   to: criterion:DRIVN-60/AC-10
+  status: CONFIRMED
+  evidence:
+  - .ai/knowledge/work/DRIVN-67.md
+- from: ticket:DRIVN-67
+  rel: covers
+  to: criterion:DRIVN-60/AC-26
   status: CONFIRMED
   evidence:
   - .ai/knowledge/work/DRIVN-67.md
