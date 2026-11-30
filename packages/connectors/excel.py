@@ -58,7 +58,7 @@ def is_workbook(path: Path) -> bool:
 def compound_streams(path: Path) -> frozenset[str]:
     """The names of the streams in an OLE compound file's directory, or none if it isn't one.
     Reads only the header, the FAT sectors that place the directory, and the directory. Raise
-    `NotAWorkbook` if the file is cut short or its chains lead outside it."""
+    `NotAWorkbook` if the file is cut short, or its chains lead outside it or never end."""
     with path.open("rb") as file:
         header = file.read(512)
         if len(header) < 512 or not header.startswith(COMPOUND_MAGIC):
@@ -68,7 +68,7 @@ def compound_streams(path: Path) -> frozenset[str]:
         if shift not in (9, 12):
             raise NotAWorkbook
         size = 1 << shift
-        # Every chain is at most this long, so a loop in one can't run forever.
+        # The sectors after the header: no chain can name another.
         sectors = os.fstat(file.fileno()).st_size // size - 1
         per_sector = size // 4
 
@@ -79,18 +79,27 @@ def compound_streams(path: Path) -> frozenset[str]:
             return file.read(size)
 
         # Where each FAT sector is: the first 109 in the header, the rest in a chain of their own.
+        # Only a sector in the file is ever looked up, so no more FAT sectors are needed than
+        # place each one, nor more DIFAT sectors than those, however long the chain says it is.
+        needed = -(-sectors // per_sector)
         fat = [at for at in struct.unpack_from("<109I", header, 76) if at <= LAST_SECTOR]
         more = struct.unpack_from("<I", header, 68)[0]
-        for _ in range(sectors):
-            if more > LAST_SECTOR:
-                break
+        visited = set()
+        while more <= LAST_SECTOR and len(fat) < needed and len(visited) < needed:
+            # A chain that comes back to a sector never ends.
+            if more in visited:
+                raise NotAWorkbook
+            visited.add(more)
             *listed, more = struct.unpack(f"<{per_sector}I", read(more))
             fat += [at for at in listed if at <= LAST_SECTOR]
         names = set()
         sector = struct.unpack_from("<I", header, 48)[0]
-        for _ in range(sectors):
-            if sector > LAST_SECTOR:
-                break
+        visited = set()
+        while sector <= LAST_SECTOR:
+            # As the DIFAT's, a chain that comes back to a sector never ends.
+            if sector in visited:
+                raise NotAWorkbook
+            visited.add(sector)
             entries = read(sector)
             for at in range(0, size, 128):
                 length, kind = struct.unpack_from("<HB", entries, at + 64)
@@ -129,22 +138,32 @@ def list_sheets(path: Path) -> tuple[Sheet, ...]:
                 raise TooLargeToUnpack(
                     "This workbook would take more than 2 GB to unpack, so DrivnX won't read it."
                 )
-            if unpacked > UNPACK_RATIO * sum(part.compress_size for part in archive.infolist()):
+            # To its size on disk, as the packed sizes are only what the ZIP says they are.
+            if unpacked > UNPACK_RATIO * path.stat().st_size:
                 raise TooLargeToUnpack(
                     "This workbook would take far more space to unpack than its size on disk, so"
                     " DrivnX won't read it."
                 )
             workbook = ElementTree.fromstring(archive.read("xl/workbook.xml"))
             relationships = ElementTree.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
-    except (zipfile.BadZipFile, KeyError, zlib.error, ElementTree.ParseError):
-        # Cut short, missing a workbook's parts, garbled, or not XML where a workbook has it.
+    except (
+        zipfile.BadZipFile,
+        KeyError,
+        zlib.error,
+        ElementTree.ParseError,
+        RuntimeError,
+        UnicodeDecodeError,
+    ):
+        # Cut short, missing a workbook's parts, garbled, not XML where a workbook has it, a part
+        # `zipfile` won't open as the ZIP says it's encrypted or packed in a way it can't unpack
+        # (`NotImplementedError` is a `RuntimeError`), or a name the ZIP says is UTF-8 and isn't.
         raise NotAWorkbook from None
     kinds = {
         relationship.get("Id"): relationship.get("Type", "").rpartition("/")[2]
         for relationship in relationships
         if _local(relationship.tag) == "Relationship"
     }
-    sheets = []
+    sheets, names = [], set()
     for entry in workbook.iter():
         if _local(entry.tag) != "sheet":
             continue
@@ -152,9 +171,12 @@ def list_sheets(path: Path) -> tuple[Sheet, ...]:
             (value for key, value in entry.attrib.items() if _local(key) == "id"), None
         )
         if kinds.get(target) == "worksheet":
-            sheets.append(
-                Sheet(entry.get("name"), entry.get("state") in ("hidden", "veryHidden"))
-            )
+            name = entry.get("name")
+            # Excel names every sheet, and no two alike.
+            if name is None or name in names:
+                raise NotAWorkbook
+            names.add(name)
+            sheets.append(Sheet(name, entry.get("state") in ("hidden", "veryHidden")))
     return tuple(sheets)
 
 

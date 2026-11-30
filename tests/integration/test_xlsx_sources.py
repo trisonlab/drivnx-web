@@ -3,17 +3,22 @@ AC-28, AC-29 (DRIVN-66)."""
 
 import sqlite3
 import struct
+import tracemalloc
 import zipfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+from artifacts.schema import read_revision
 from artifacts.sources import StoredSheet, StoredXlsxSource, add_xlsx_source
 from artifacts.workspace import open_workspace
+from connectors.excel import compound_streams
 from fastapi.testclient import TestClient
+from local_api import sources_api
 
 from ..conftest import StartDrivnX
 from .test_credential_store import NO_STORE
+from .test_parquet_sources import downgrade_to
 from .test_session import sign_in
 
 MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -301,13 +306,20 @@ def cut_short(path: Path) -> None:
     path.write_bytes(whole[: len(whole) // 2])
 
 
-def broken_xml(path: Path) -> None:
+def rewritten(path: Path, workbook_xml: Callable[[bytes], bytes]) -> None:
+    """`sales.xlsx` with its `xl/workbook.xml` changed."""
     whole = sales(path.parent)
     with zipfile.ZipFile(whole) as source, zipfile.ZipFile(path, "w") as archive:
         for item in source.infolist():
             content = source.read(item)
-            archive.writestr(item, b"<workbook" if item.filename == "xl/workbook.xml" else content)
+            archive.writestr(
+                item, workbook_xml(content) if item.filename == "xl/workbook.xml" else content
+            )
     whole.unlink()
+
+
+def broken_xml(path: Path) -> None:
+    rewritten(path, lambda content: b"<workbook")
 
 
 def garbled(path: Path) -> None:
@@ -323,7 +335,69 @@ def garbled(path: Path) -> None:
     whole.unlink()
 
 
-@pytest.mark.parametrize("damage", [without_workbook, cut_short, broken_xml, garbled])
+def with_central(path: Path, part: str, offset: int, form: str, value: int) -> Path:
+    """The ZIP, with a field of `part`'s central directory entry, `offset` bytes into it, set."""
+    data = bytearray(path.read_bytes())
+    at = 0
+    while True:
+        at = data.index(b"PK\x01\x02", at)
+        name_length = struct.unpack_from("<H", data, at + 28)[0]
+        if data[at + 46 : at + 46 + name_length].decode() == part:
+            struct.pack_into(form, data, at + offset, value)
+            path.write_bytes(data)
+            return path
+        at += 46
+
+
+def encrypted_part(path: Path) -> None:
+    """`xl/workbook.xml` flagged as encrypted with a ZIP password, which Excel never does."""
+    sales(path.parent).rename(path)
+    with_central(path, "xl/workbook.xml", 8, "<H", 0x1)
+
+
+def deflate64_part(path: Path) -> None:
+    """`xl/workbook.xml` said to be packed with Deflate64 (method 9), which `zipfile` can't
+    unpack and Excel doesn't write."""
+    sales(path.parent).rename(path)
+    with_central(path, "xl/workbook.xml", 10, "<H", 9)
+
+
+def garbled_name(path: Path) -> None:
+    """A part whose name the ZIP says is UTF-8 and isn't."""
+    sales(path.parent).rename(path)
+    with zipfile.ZipFile(path, "a") as archive:
+        archive.writestr("notes.txt", "")
+    with_central(path, "notes.txt", 8, "<H", 0x800)
+    data = bytearray(path.read_bytes())
+    at = data.rindex(b"notes.txt")
+    data[at] = 0xFF
+    path.write_bytes(data)
+
+
+def unnamed_sheet(path: Path) -> None:
+    """A sheet with no name, which Excel can't write."""
+    rewritten(path, lambda content: content.replace(b' name="Orders"', b""))
+
+
+def repeated_sheet(path: Path) -> None:
+    """Two sheets of one name, which Excel can't write."""
+    workbook(path, [("Orders", "worksheet", None), ("Orders", "worksheet", None)])
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        without_workbook,
+        cut_short,
+        broken_xml,
+        garbled,
+        encrypted_part,
+        deflate64_part,
+        garbled_name,
+        unnamed_sheet,
+        repeated_sheet,
+    ],
+)
 def test_a_zip_that_isnt_a_workbook_is_refused(
     client: TestClient, tmp_path: Path, damage: Callable[[Path], None]
 ) -> None:
@@ -333,6 +407,27 @@ def test_a_zip_that_isnt_a_workbook_is_refused(
     damage(path)
 
     assert refused(client, path) == NOT_A_WORKBOOK
+
+
+def test_a_workbook_gone_before_its_sheets_are_listed_is_refused_without_its_path(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # DRIVN-60/AC-06: removed after its first bytes were read and before its sheets are listed
+    # (review of DRIVN-66, finding 1). An unhandled error would answer 500 and log the path.
+    path = sales(tmp_path)
+    read = sources_api.compound_streams
+
+    def read_then_removed(checked: Path) -> frozenset[str]:
+        streams = read(checked)
+        checked.unlink()
+        return streams
+
+    monkeypatch.setattr(sources_api, "compound_streams", read_then_removed)
+
+    detail = refused(client, path)
+
+    assert detail == "DrivnX couldn't read this file."
+    assert "sales" not in detail
 
 
 FREE, END_OF_CHAIN, FAT_SECTOR, DIFAT_SECTOR = 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFFD, 0xFFFFFFFC
@@ -439,6 +534,84 @@ def test_a_large_xls_file_is_refused(client: TestClient, tmp_path: Path) -> None
     )
 
 
+def test_a_compound_file_whose_difat_loops_is_refused(client: TestClient, tmp_path: Path) -> None:
+    # DRIVN-60/AC-06: a DIFAT chain that points back to itself before it has listed every FAT
+    # sector never ends, and listing it again and again would fill memory with its FAT sectors
+    # (review of DRIVN-66, finding 3).
+    path = compound(tmp_path / "sales.xls", ["Workbook"], directory_at=300 * 128)
+    data = bytearray(path.read_bytes())
+    first, count = struct.unpack_from("<II", data, 68)
+    assert count == 2
+    # A DIFAT sector's last entry names the next one: here, the first names itself, so the 65
+    # FAT sectors the second lists are never reached.
+    struct.pack_into("<I", data, (first + 1) * 512 + 508, first)
+    path.write_bytes(data)
+
+    assert refused(client, path) == NOT_A_WORKBOOK
+
+
+def test_a_compound_file_whose_directory_loops_is_refused(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # DRIVN-60/AC-06: a directory whose chain in the FAT comes back to itself never ends
+    # (review of DRIVN-66, finding 3).
+    path = compound(tmp_path / "sales.xls", ["Workbook"])
+    data = bytearray(path.read_bytes())
+    directory = struct.unpack_from("<I", data, 48)[0]
+    # The FAT, in sector 0 just past the header, says the directory sector is followed by itself.
+    struct.pack_into("<I", data, 512 + directory * 4, directory)
+    path.write_bytes(data)
+
+    assert refused(client, path) == NOT_A_WORKBOOK
+
+
+def test_a_long_difat_chain_is_read_without_holding_its_every_entry(tmp_path: Path) -> None:
+    # DRIVN-60/AC-06: a DIFAT chain through every sector lists 127 FAT sectors in each, far more
+    # than the file has, which would cost memory as the file grows (review of DRIVN-66, finding
+    # 3). 40,000 sectors need only 313 FAT sectors to place each one.
+    count = 40_000
+    directory = count - 1
+    # Sector 0 is the FAT; 1 to 39,998 are the DIFAT, each naming sector 0 127 times and the
+    # next one; the last is the directory, whose FAT entry, in sector 0, ends its chain.
+    fat = [FREE] * 128
+    fat[0], fat[directory % 128] = FAT_SECTOR, END_OF_CHAIN
+    difat = b"".join(
+        struct.pack("<128I", *[0] * 127, at + 1 if at < directory - 1 else END_OF_CHAIN)
+        for at in range(1, directory)
+    )
+    entries = b"".join(
+        (name + "\0").encode("utf-16-le").ljust(64, b"\0")
+        + struct.pack("<HBB", len((name + "\0").encode("utf-16-le")), kind, 1)
+        + struct.pack("<III", NO_STREAM, NO_STREAM, 1 if kind == 5 else NO_STREAM)
+        + bytes(36)
+        + struct.pack("<IQ", END_OF_CHAIN, 0)
+        for name, kind in [("Root Entry", 5), ("Workbook", 2)]
+    )
+    header = b"".join(
+        [
+            bytes.fromhex("D0CF11E0A1B11AE1"),
+            bytes(16),
+            struct.pack("<HHHHH", 0x3E, 3, 0xFFFE, 9, 6),
+            bytes(6),
+            struct.pack("<IIIIIIIII", 0, 1, directory, 0, 0x1000, END_OF_CHAIN, 0, 1, directory - 1),
+            struct.pack("<109I", 0, *[FREE] * 108),
+        ]
+    )
+    path = tmp_path / "sales.xls"
+    path.write_bytes(header + struct.pack("<128I", *fat) + difat + entries.ljust(512, b"\0"))
+    assert path.stat().st_size == 512 * (count + 1)
+
+    tracemalloc.start()
+    try:
+        streams = compound_streams(path)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert streams == {"Workbook"}
+    assert peak < 5 * 1024**2, f"{peak:,} bytes"
+
+
 def test_a_compound_file_with_sectors_no_version_has_is_refused(
     client: TestClient, tmp_path: Path
 ) -> None:
@@ -467,16 +640,7 @@ def test_a_password_protected_workbook_is_refused(client: TestClient, tmp_path: 
 
 def declaring(path: Path, part: str, unpacked: int) -> Path:
     """The workbook, with its ZIP's central directory saying `part` unpacks to this many bytes."""
-    data = bytearray(path.read_bytes())
-    at = 0
-    while True:
-        at = data.index(b"PK\x01\x02", at)
-        name_length = struct.unpack_from("<H", data, at + 28)[0]
-        if data[at + 46 : at + 46 + name_length].decode() == part:
-            struct.pack_into("<I", data, at + 24, unpacked)
-            path.write_bytes(data)
-            return path
-        at += 46
+    return with_central(path, part, 24, "<I", unpacked)
 
 
 def test_a_workbook_over_2_gb_unpacked_is_refused(client: TestClient, tmp_path: Path) -> None:
@@ -505,17 +669,31 @@ def test_a_workbook_over_200_times_its_size_unpacked_is_refused(
     assert refused(client, path) == FAR_MORE_THAN_ITS_SIZE
 
 
+def test_a_workbook_that_overstates_its_packed_size_is_still_refused(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # DRIVN-60/AC-06: the ratio is to its size on disk, not to the packed sizes its ZIP says,
+    # which a file can raise to hide how far it unpacks (review of DRIVN-66, finding 4).
+    path = sales(tmp_path)
+    with zipfile.ZipFile(path, "a", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("xl/padding.xml", " " * 20_000_000)
+    with zipfile.ZipFile(path) as archive:
+        packed = archive.getinfo("xl/padding.xml").compress_size
+    with_central(path, "xl/padding.xml", 20, "<I", packed * 200)
+
+    assert refused(client, path) == FAR_MORE_THAN_ITS_SIZE
+
+
 @pytest.mark.parametrize(("over", "status"), [(0, 201), (1, 422)])
 def test_the_unpack_ratio_refuses_only_more_than_200_times(
     client: TestClient, tmp_path: Path, over: int, status: int
 ) -> None:
-    # DRIVN-60/AC-06: exactly 200 times its packed size is still read.
+    # DRIVN-60/AC-06: exactly 200 times its size on disk is still read.
     path = sales(tmp_path)
     with zipfile.ZipFile(path) as archive:
         parts = archive.infolist()
-    packed = sum(part.compress_size for part in parts)
     others = sum(part.file_size for part in parts if part.filename != "xl/workbook.xml")
-    declaring(path, "xl/workbook.xml", 200 * packed - others + over)
+    declaring(path, "xl/workbook.xml", 200 * path.stat().st_size - others + over)
 
     response = client.post("/api/sources", json={"path": str(path)})
 
@@ -633,3 +811,28 @@ def test_csv_text_named_xlsx_is_read_as_a_csv(client: TestClient, tmp_path: Path
         {"name": "id", "physical_type": "BIGINT", "normalised_type": "integer"},
         {"name": "amount", "physical_type": "DOUBLE", "normalised_type": "number"},
     ]
+
+
+def dataset_rows(database: Path) -> list[tuple[object, ...]]:
+    connection = sqlite3.connect(database)
+    try:
+        return connection.execute("SELECT * FROM dataset ORDER BY rowid").fetchall()
+    finally:
+        connection.close()
+
+
+def test_a_workspace_with_a_workbooks_sheets_stays_at_0011(
+    client: TestClient, tmp_path: Path, workspace_dir: Path
+) -> None:
+    # A sheet has nowhere to go in the 0010 table, so the workspace is refused, not emptied, as
+    # 0010 refuses a Parquet source (review of DRIVN-66, finding 5).
+    client.post("/api/sources", json={"path": str(sales(tmp_path))}).raise_for_status()
+    database = workspace_dir / "workspace.db"
+    expected = dataset_rows(database)
+    assert [row for row in expected if "sheet" in row]
+
+    with pytest.raises(RuntimeError, match="stays at 0011"):
+        downgrade_to(database, "0010")
+
+    assert read_revision(database) == "0011"
+    assert dataset_rows(database) == expected

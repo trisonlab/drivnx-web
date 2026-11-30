@@ -451,13 +451,16 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
     def _connect_xlsx(path: Path, response: Response) -> XlsxSourceResponse:
         try:
             sheets = list_sheets(path)
+            stat = path.stat()
         except NotAWorkbook:
             raise _refuse(NOT_A_WORKBOOK) from None
         except TooLargeToUnpack as error:
             raise _refuse(str(error)) from None
+        except OSError:
+            # Gone or locked since the checks. The error's text holds the path.
+            raise _refuse("DrivnX couldn't read this file.") from None
         if not sheets:
             raise _refuse(NO_WORKSHEETS)
-        stat = path.stat()
         chosen = first_chosen(sheets)
         source = StoredXlsxSource(
             id=uuid.uuid4().hex,
