@@ -365,14 +365,14 @@ def test_no_statistic_of_a_parquet_file_is_sent_or_saved(
             assert planted not in text
 
 
-def downgrade_to_0009(database: Path) -> None:
+def downgrade_to(database: Path, revision: str) -> None:
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     engine = create_engine(URL.create("sqlite", database=str(database)), poolclass=NullPool)
     try:
         with engine.begin() as connection:
             config.attributes["connection"] = connection
-            command.downgrade(config, "0009")
+            command.downgrade(config, revision)
     finally:
         engine.dispose()
 
@@ -411,7 +411,7 @@ def test_a_workspace_goes_back_to_0009_with_its_csv_and_database_sources(
     connection.close()
     expected = source_rows(database)
 
-    downgrade_to_0009(database)
+    downgrade_to(database, "0009")
 
     assert read_revision(database) == "0009"
     assert source_rows(database) == expected
@@ -423,7 +423,7 @@ def test_a_workspace_goes_back_to_0009_with_its_csv_and_database_sources(
         connection.close()
 
     open_workspace(directory).close()
-    assert read_revision(database) == "0010"
+    assert read_revision(database) == "0011"
     assert source_rows(database) == expected
 
 
@@ -436,9 +436,9 @@ def test_a_workspace_with_a_parquet_source_stays_at_0010(
     expected = source_rows(database)
 
     with pytest.raises(RuntimeError, match="stays at 0010"):
-        downgrade_to_0009(database)
+        downgrade_to(database, "0009")
 
-    assert read_revision(database) == "0010"
+    assert read_revision(database) == "0011"
     assert source_rows(database) == expected
 
 

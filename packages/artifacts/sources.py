@@ -63,6 +63,28 @@ class StoredParquetSource:
     kind: str = "parquet"
 
 
+@dataclass(frozen=True)
+class StoredSheet:
+    """A worksheet of a workbook, as its current dataset. Only its name, never a cell."""
+
+    id: str
+    name: str
+    hidden: bool
+    chosen: bool
+
+
+@dataclass(frozen=True)
+class StoredXlsxSource:
+    """An XLSX workbook and its worksheets, in workbook order."""
+
+    id: str
+    path: Path
+    size_bytes: int
+    modified_at: str
+    sheets: tuple[StoredSheet, ...]
+    kind: str = "xlsx"
+
+
 _SELECT_SOURCES = """
     SELECT id, path, delimiter, encoding, has_header, size_bytes, modified_at, kind, skip_lines,
            corrected, host, port, database_name, user_name, tls_mode, ca_path, row_count,
@@ -85,7 +107,7 @@ def _postgres(row) -> StoredPostgresSource:
 
 def _stored(
     connection: Connection, row
-) -> StoredSource | StoredPostgresSource | StoredParquetSource:
+) -> StoredSource | StoredPostgresSource | StoredParquetSource | StoredXlsxSource:
     # A database's datasets are the objects discovery found: `read_objects` lists them.
     return _postgres(row) if row.kind == "postgres" else _with_fields(connection, row)
 
@@ -105,7 +127,34 @@ def _current_fields(connection: Connection, source_id: str) -> tuple[StoredField
     return tuple(StoredField(*field) for field in fields)
 
 
-def _with_fields(connection: Connection, row) -> StoredSource | StoredParquetSource:
+def _sheets(connection: Connection, source_id: str) -> tuple[StoredSheet, ...]:
+    rows = connection.execute(
+        text(
+            """
+            SELECT id, object_name, hidden, chosen FROM dataset
+            WHERE source_id = :source_id AND object_kind = 'sheet' AND replaced_at IS NULL
+            ORDER BY sheet_position
+            """
+        ),
+        {"source_id": source_id},
+    )
+    return tuple(
+        StoredSheet(row.id, row.object_name, bool(row.hidden), bool(row.chosen))
+        for row in rows
+    )
+
+
+def _with_fields(
+    connection: Connection, row
+) -> StoredSource | StoredParquetSource | StoredXlsxSource:
+    if row.kind == "xlsx":
+        return StoredXlsxSource(
+            id=row.id,
+            path=Path(row.path),
+            size_bytes=row.size_bytes,
+            modified_at=row.modified_at,
+            sheets=_sheets(connection, row.id),
+        )
     if row.kind == "parquet":
         return StoredParquetSource(
             id=row.id,
@@ -134,7 +183,7 @@ def _with_fields(connection: Connection, row) -> StoredSource | StoredParquetSou
 
 def list_sources(
     engine: Engine,
-) -> list[StoredSource | StoredPostgresSource | StoredParquetSource]:
+) -> list[StoredSource | StoredPostgresSource | StoredParquetSource | StoredXlsxSource]:
     with engine.connect() as connection:
         rows = connection.execute(text(f"{_SELECT_SOURCES} ORDER BY rowid")).all()
         return [_stored(connection, row) for row in rows]
@@ -142,7 +191,7 @@ def list_sources(
 
 def find_source_by_path(
     engine: Engine, path: Path
-) -> StoredSource | StoredParquetSource | None:
+) -> StoredSource | StoredParquetSource | StoredXlsxSource | None:
     with engine.connect() as connection:
         row = connection.execute(
             text(f"{_SELECT_SOURCES} WHERE path = :path"), {"path": str(path)}
@@ -152,7 +201,7 @@ def find_source_by_path(
 
 def find_source(
     engine: Engine, source_id: str
-) -> StoredSource | StoredPostgresSource | StoredParquetSource | None:
+) -> StoredSource | StoredPostgresSource | StoredParquetSource | StoredXlsxSource | None:
     with engine.connect() as connection:
         row = connection.execute(
             text(f"{_SELECT_SOURCES} WHERE id = :id"), {"id": source_id}
@@ -382,6 +431,51 @@ def add_parquet_source(engine: Engine, source: StoredParquetSource) -> bool:
         if not added:
             return False
         _insert_dataset(connection, source)
+    return True
+
+
+def add_xlsx_source(engine: Engine, source: StoredXlsxSource) -> bool:
+    """Save a workbook with a dataset for each sheet. False if the path is already connected."""
+    with write_transaction(engine) as connection:
+        added = connection.execute(
+            text(
+                """
+                INSERT INTO source (id, kind, path, size_bytes, modified_at)
+                VALUES (:id, 'xlsx', :path, :size_bytes, :modified_at)
+                ON CONFLICT (path) DO NOTHING
+                """
+            ),
+            {
+                "id": source.id,
+                "path": str(source.path),
+                "size_bytes": source.size_bytes,
+                "modified_at": source.modified_at,
+            },
+        ).rowcount
+        if not added:
+            return False
+        connection.execute(
+            text(
+                """
+                INSERT INTO dataset
+                    (id, source_id, name, object_name, object_kind, sheet_position, hidden,
+                     chosen)
+                VALUES
+                    (:id, :source_id, :name, :name, 'sheet', :position, :hidden, :chosen)
+                """
+            ),
+            [
+                {
+                    "id": sheet.id,
+                    "source_id": source.id,
+                    "name": sheet.name,
+                    "position": position,
+                    "hidden": int(sheet.hidden),
+                    "chosen": int(sheet.chosen),
+                }
+                for position, sheet in enumerate(source.sheets)
+            ],
+        )
     return True
 
 
@@ -752,7 +846,12 @@ def save_selection(engine: Engine, source_id: str, object_ids: frozenset[str]) -
     """
     with write_transaction(engine) as connection:
         current = connection.execute(text(_SELECT_OBJECTS), {"source_id": source_id}).all()
-        if not object_ids <= {row.id for row in current if row.readable and row.populated}:
+        choosable = {
+            row.id
+            for row in current
+            if row.object_kind == "sheet" or (row.readable and row.populated)
+        }
+        if not object_ids <= choosable:
             raise NotChoosable
         if not current:
             return

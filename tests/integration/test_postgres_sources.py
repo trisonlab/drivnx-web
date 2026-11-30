@@ -47,8 +47,8 @@ BEFORE_POSTGRES = [
 ]
 TABLES = ("source", "dataset", "field", "profile_run", "observation")
 NEW_SOURCE_COLUMNS = {"host", "port", "database_name", "user_name", "tls_mode", "ca_path"}
-# Added by 0008 (a database's objects) and 0009 (a confirmed write warning), which run after
-# 0007 here.
+# Added by 0008 (a database's objects), 0009 (a confirmed write warning), 0010 (XLSX and
+# Parquet sources) and 0011 (a workbook's sheets), which run after 0007 here.
 LATER_COLUMNS = {
     "write_confirmed",
     "discovered_at",
@@ -63,6 +63,8 @@ LATER_COLUMNS = {
     "row_count",
     "row_group_count",
     "created_by",
+    "sheet_position",
+    "hidden",
 }
 
 
@@ -90,7 +92,9 @@ def test_a_workspace_from_before_postgres_keeps_every_csv_source_and_run(
         MIGRATIONS_DIR,
         before,
         # 0007 and every migration after it, which depend on it.
-        ignore=shutil.ignore_patterns("0007_*", "0008_*", "0009_*", "0010_*", "__pycache__"),
+        ignore=shutil.ignore_patterns(
+            "0007_*", "0008_*", "0009_*", "0010_*", "0011_*", "__pycache__"
+        ),
     )
     directory = tmp_path / "workspace"
     open_workspace(directory, before).close()
@@ -219,7 +223,7 @@ def test_a_workspace_at_0008_keeps_its_sources_with_no_confirmation(tmp_path: Pa
     # for every source a workspace already has.
     before = tmp_path / "migrations"
     shutil.copytree(
-        MIGRATIONS_DIR, before, ignore=shutil.ignore_patterns("0009_*", "0010_*", "__pycache__")
+        MIGRATIONS_DIR, before, ignore=shutil.ignore_patterns("0009_*", "0010_*", "0011_*", "__pycache__")
     )
     directory = tmp_path / "workspace"
     workspace = open_workspace(directory, before)

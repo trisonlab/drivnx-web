@@ -71,6 +71,25 @@ export type ParquetSource = {
   columns: Column[];
 };
 
+// A workbook's worksheets in workbook order; a chart sheet holds no cells, so it isn't one (DRIVN-66).
+export type Sheet = {
+  id: string;
+  name: string;
+  hidden: boolean;
+  chosen: boolean;
+};
+
+export type XlsxSource = {
+  id: string;
+  kind: "xlsx";
+  name: string;
+  path: string;
+  size_bytes: number;
+  modified_at: string;
+  available: boolean;
+  sheets: Sheet[];
+};
+
 export type TlsMode = "prefer" | "require" | "verify-full";
 
 // How long a password is kept, which the screen tells the user (DRIVN-45 AC-04, AC-05).
@@ -97,7 +116,7 @@ export type PostgresSource = {
   encrypted: boolean | null;
 };
 
-export type Source = CsvSource | ParquetSource | PostgresSource;
+export type Source = CsvSource | ParquetSource | XlsxSource | PostgresSource;
 
 const SOURCES_PATH = "/api/sources";
 
@@ -296,6 +315,16 @@ export async function saveSelection(sourceId: string, objectIds: string[]): Prom
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ object_ids: objectIds }),
+  });
+  return connectedFrom(response);
+}
+
+/** Choose exactly these sheets of a workbook to preview and profile (DRIVN-60 AC-02). A refusal says why. */
+export async function chooseSheets(sourceId: string, sheetIds: string[]): Promise<XlsxSource> {
+  const response = await fetch(`${SOURCES_PATH}/${sourceId}/sheets`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sheet_ids: sheetIds }),
   });
   return connectedFrom(response);
 }
