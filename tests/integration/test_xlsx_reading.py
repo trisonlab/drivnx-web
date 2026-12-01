@@ -373,6 +373,24 @@ def test_only_the_first_100000_rows_below_the_header_are_counted(tmp_path: Path)
     assert layout.columns == (SheetColumn("n", "number", "number", 0),)
 
 
+def test_a_walk_that_types_no_rows_reads_no_further_than_the_header(tmp_path: Path) -> None:
+    # ADR 0012: once a sheet's columns are kept, a page needs only its range and header. Row 3 would refuse the
+    # whole sheet if it were read.
+    path = sheet(
+        tmp_path / "header.xlsx",
+        rows([text("A1", "id"), text("B1", "name")], [cell("A2", 1), text("B2", "Ann")])
+        + '<row r="x"><c><v>1</v></c></row>',
+        dimension="A1:B3",
+    )
+
+    layout = sheet_layout(path, "Data", typed_rows=0)
+
+    assert (layout.range, layout.has_header) == ("A1:B3", True)
+    assert [column.name for column in layout.columns] == ["id", "name"]
+    with pytest.raises(NotAWorkbook):
+        sheet_layout(path, "Data")
+
+
 @pytest.mark.parametrize("name", ["Missing", "orders", "Trend"])
 def test_a_sheet_the_workbook_doesnt_have_isnt_read(tmp_path: Path, name: str) -> None:
     # A name it doesn't hold, the right name in the wrong case (Excel's names are case-sensitive to

@@ -449,11 +449,16 @@ def _typed(counts: dict[str, int]) -> tuple[str, str, int]:
 
 
 def sheet_layout(
-    path: Path, sheet: str, chosen_range: str | None = None, has_header: bool | None = None
+    path: Path,
+    sheet: str,
+    chosen_range: str | None = None,
+    has_header: bool | None = None,
+    typed_rows: int = TYPED_ROWS,
 ) -> SheetLayout:
     """A worksheet's range, whether its first row is its header, and each column's name and type, from its
-    XML (ADR 0012). Keeps no cell's value but the header's. Raise `NotAWorkbook` if there's no such worksheet or
-    it's damaged, and `TooLargeToUnpack` as `list_sheets` does."""
+    XML (ADR 0012). Keeps no cell's value but the header's. Types come from the first `typed_rows` below the
+    header; with none, every column is text and nothing past the header is read. Raise `NotAWorkbook` if
+    there's no such worksheet or it's damaged, and `TooLargeToUnpack` as `list_sheets` does."""
     with _opened(path) as archive:
         parts = _parts(archive, sheet)
         styles = _style_kinds(archive, parts.styles)
@@ -491,7 +496,7 @@ def sheet_layout(
             )
         )
         first_data = top + 1 if found_header else top
-        last_typed = min(bottom, first_data + TYPED_ROWS - 1)
+        last_typed = min(bottom, first_data + typed_rows - 1)
         counts = _counts(archive, parts.sheet, (left, first_data, right, last_typed), styles, booleans)
     columns = range(left, right + 1)
     names = names_from_row(
@@ -614,6 +619,22 @@ def _bounds(reference: str) -> tuple[int, int, int, int]:
     left, top = _position(first)
     right, bottom = _position(last or first)
     return left, top, right, bottom
+
+
+# Excel's last column, XFD, and its last row.
+LAST_COLUMN = 16_384
+LAST_ROW = 1_048_576
+
+
+def is_range(text: str) -> bool:
+    """A range as the user may enter one: A1 style in upper case, from its top-left cell to its bottom-right,
+    within Excel's last column and row. DuckDB would take `A1:B` and `A1:XFE4` (ADR 0012)."""
+    first, colon, last = text.partition(":")
+    if not colon or CELL_REFERENCE.fullmatch(first) is None or CELL_REFERENCE.fullmatch(last) is None:
+        return False
+    left, top = _position(first)
+    right, bottom = _position(last)
+    return left <= right <= LAST_COLUMN and top <= bottom <= LAST_ROW
 
 
 def _reference(left: int, top: int, right: int, bottom: int) -> str:

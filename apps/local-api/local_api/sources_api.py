@@ -3,6 +3,8 @@
 import os
 import re
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,6 +13,7 @@ from typing import Annotated, Literal
 import duckdb
 from artifacts.profiles import RunInProgress
 from artifacts.sources import (
+    NoSuchSheet,
     NotChoosable,
     StoredField,
     StoredParquetSource,
@@ -26,6 +29,8 @@ from artifacts.sources import (
     list_sources,
     save_corrected_settings,
     save_selection,
+    save_sheet_columns,
+    save_sheet_settings,
 )
 from artifacts.workspace import Workspace
 from connectors.csv_files import (
@@ -43,11 +48,17 @@ from connectors.excel import (
     ExcelUnavailable,
     NotAWorkbook,
     Sheet,
+    SheetColumn,
+    SheetLayout,
+    SheetUnreadable,
     TooLargeToUnpack,
     compound_streams,
+    is_range,
     is_workbook,
     list_sheets,
     load_excel,
+    read_sheet_page,
+    sheet_layout,
 )
 from connectors.parquet_files import (
     NOT_PARQUET,
@@ -67,6 +78,7 @@ from local_api.pages import (
     shown_cell,
 )
 from local_api.postgres_api import KeptPasswords, PostgresSourceResponse, postgres_response
+from local_api.profile_jobs import PROFILE_MEMORY_LIMIT
 
 # A URL such as s3://bucket/events.parquet or file:///data/events.csv. A scheme has two letters
 # or more, as Windows reads C://data as a path on drive C.
@@ -91,6 +103,12 @@ NOT_A_WORKBOOK = "This file isn't an Excel workbook, so it can't be read as one.
 NO_WORKSHEETS = "This workbook has no sheets with cells to read."
 ONLY_A_WORKBOOK = "Only a workbook has sheets."
 NOT_A_SHEET = "Some of these aren't sheets of this workbook."
+NO_SUCH_SHEET = "There's no such sheet."
+# Any profile, not only one of this workbook (DRIVN-60 AC-27).
+A_PROFILE_IS_RUNNING = "A profile is running. Wait for it to finish, then save these settings again."
+NOT_A_RANGE = "Enter a range like B3:F200, from its top-left cell to its bottom-right cell."
+# Only a chosen sheet is previewed or profiled (DRIVN-60 AC-02).
+NOT_CHOSEN = "Choose this sheet to preview or profile it."
 NO_FILE_SETTINGS = "A database has no file settings."
 NO_PARQUET_SETTINGS = "A Parquet file has no file settings."
 NO_WORKBOOK_SETTINGS = "A workbook has no file settings."
@@ -149,6 +167,14 @@ class SheetsRequest(BaseModel):
     ]
 
 
+class SheetSettingsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # From its top-left cell to its bottom-right, as `B3:F200` (DRIVN-60 AC-03).
+    range: str
+    has_header: bool
+
+
 class ParquetSourceResponse(BaseModel):
     id: str
     kind: Literal["parquet"] = "parquet"
@@ -180,6 +206,15 @@ class XlsxSourceResponse(BaseModel):
     available: bool
     # In workbook order. A chart sheet holds no cells, so it isn't listed (AC-01).
     sheets: list[SheetResponse]
+
+
+class SheetDetailResponse(SheetResponse):
+    # The range read: the user's, or the sheet's own until they correct it (ADR 0012).
+    range: str
+    range_corrected: bool
+    has_header: bool
+    # A column of more than one kind of cell has the physical type "mixed" (AC-04).
+    columns: list[ColumnResponse]
 
 
 FileSourceResponse = SourceResponse | ParquetSourceResponse | XlsxSourceResponse
@@ -292,6 +327,48 @@ def current_encoding(source: StoredSource) -> str:
         stat.st_size == source.size_bytes and modified_at(stat) == source.modified_at
     )
     return source.encoding if unchanged else detect_encoding(source.path)
+
+
+@contextmanager
+def _reading_a_sheet() -> Iterator[None]:
+    """A sheet's file read as the user is told: changed, damaged or too large since it was connected."""
+    try:
+        yield
+    except NotAWorkbook:
+        raise cannot_read(NOT_A_WORKBOOK) from None
+    except (TooLargeToUnpack, SheetUnreadable) as error:
+        raise cannot_read(str(error)) from None
+    except PermissionError:
+        raise cannot_read("DrivnX doesn't have permission to read this file.") from None
+    except OSError:
+        raise cannot_read("DrivnX couldn't read this file.") from None
+
+
+def _stored_fields(layout: SheetLayout) -> tuple[StoredField, ...]:
+    return tuple(
+        StoredField(column.name, column.kind, column.column_type) for column in layout.columns
+    )
+
+
+def _sheet_response(sheet: StoredSheet, layout: SheetLayout) -> SheetDetailResponse:
+    return SheetDetailResponse(
+        id=sheet.id,
+        name=sheet.name,
+        hidden=sheet.hidden,
+        chosen=sheet.chosen,
+        # As the user entered it, though only the part holding cells is read.
+        range=sheet.range or layout.range,
+        range_corrected=sheet.range is not None,
+        has_header=layout.has_header,
+        columns=[
+            ColumnResponse(
+                name=column.name,
+                physical_type=column.kind,
+                normalised_type=column.column_type,
+            )
+            for column in layout.columns
+        ],
+    )
 
 
 def _readable_file(text: str) -> Path:
@@ -495,6 +572,108 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
         chosen = find_source(workspace.engine, source_id)
         assert isinstance(chosen, StoredXlsxSource)
         return _xlsx_response(chosen)
+
+    def _chosen_sheet(source_id: str, sheet_id: str) -> tuple[StoredXlsxSource, StoredSheet]:
+        source = find_source(workspace.engine, source_id)
+        if source is None:
+            raise HTTPException(status_code=404, detail="There's no such source.")
+        if not isinstance(source, StoredXlsxSource):
+            raise cannot_read(ONLY_A_WORKBOOK)
+        sheet = next((sheet for sheet in source.sheets if sheet.id == sheet_id), None)
+        if sheet is None:
+            raise HTTPException(status_code=404, detail=NO_SUCH_SHEET)
+        if not sheet.chosen:
+            raise cannot_read(NOT_CHOSEN)
+        if not is_available(source.path):
+            raise cannot_read(
+                "DrivnX can't find this file. It may have moved or been deleted."
+            )
+        return source, sheet
+
+    def _layout(source: StoredXlsxSource, sheet: StoredSheet) -> SheetLayout:
+        """The sheet's range and header, with its columns as first read, which are kept then (ADR 0012)."""
+        kept = tuple(
+            SheetColumn(field.name, field.physical_type, field.normalised_type, 0)
+            for field in sheet.fields
+        )
+        with _reading_a_sheet():
+            if kept:
+                # Its range and header only, which reads no further than the header.
+                found = sheet_layout(
+                    source.path, sheet.name, sheet.range, sheet.has_header, typed_rows=0
+                )
+                # Unless the file's header has changed since.
+                if [column.name for column in kept] == [column.name for column in found.columns]:
+                    return replace(found, columns=kept)
+            layout = sheet_layout(source.path, sheet.name, sheet.range, sheet.has_header)
+        if not kept:
+            try:
+                save_sheet_columns(workspace.engine, source.id, sheet.id, _stored_fields(layout))
+            except NoSuchSheet:
+                # Its settings were saved meanwhile, so it's another sheet now.
+                raise HTTPException(status_code=404, detail=NO_SUCH_SHEET) from None
+        return layout
+
+    @router.get("/{source_id}/sheets/{sheet_id}")
+    def get_sheet(source_id: str, sheet_id: str) -> SheetDetailResponse:
+        """A chosen sheet's range, header and typed columns (DRIVN-60 AC-03, AC-04)."""
+        source, sheet = _chosen_sheet(source_id, sheet_id)
+        return _sheet_response(sheet, _layout(source, sheet))
+
+    @router.put("/{source_id}/sheets/{sheet_id}/settings")
+    def save_sheet(source_id: str, sheet_id: str, body: SheetSettingsRequest) -> SheetDetailResponse:
+        """Correct a chosen sheet's range and header. It's saved as a new sheet, so its id changes, as a CSV's
+        does (DRIVN-60 AC-03)."""
+        source, sheet = _chosen_sheet(source_id, sheet_id)
+        if not is_range(body.range):
+            raise _refuse(NOT_A_RANGE)
+        with _reading_a_sheet():
+            layout = sheet_layout(source.path, sheet.name, body.range, body.has_header)
+        try:
+            corrected_id = save_sheet_settings(
+                workspace.engine,
+                source_id,
+                sheet_id,
+                body.range,
+                body.has_header,
+                _stored_fields(layout),
+            )
+        except RunInProgress:
+            raise HTTPException(status_code=409, detail=A_PROFILE_IS_RUNNING) from None
+        except NoSuchSheet:
+            # Corrected by another request meanwhile, so it's another sheet now.
+            raise HTTPException(status_code=404, detail=NO_SUCH_SHEET) from None
+        corrected = replace(sheet, id=corrected_id, range=body.range, has_header=body.has_header)
+        return _sheet_response(corrected, layout)
+
+    @router.get("/{source_id}/sheets/{sheet_id}/rows")
+    def get_sheet_rows(
+        source_id: str,
+        sheet_id: str,
+        offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
+        limit: Annotated[int, Query(ge=1, le=MAX_PAGE_ROWS)] = DEFAULT_PAGE_ROWS,
+    ) -> PageResponse:
+        """A page of a chosen sheet's rows, read from the file and never saved (DRIVN-60 AC-10)."""
+        source, sheet = _chosen_sheet(source_id, sheet_id)
+        layout = _layout(source, sheet)
+        with _reading_a_sheet():
+            # One row more than the page shows whether there is a next page, without counting rows.
+            page = read_sheet_page(
+                source.path,
+                sheet.name,
+                layout,
+                offset,
+                limit + 1,
+                workspace.temp_directory,
+                PROFILE_MEMORY_LIMIT,
+            )
+        return PageResponse(
+            columns=[shown_cell(name) for name in page.columns],
+            rows=[[shown_cell(value) for value in row] for row in page.rows[:limit]],
+            offset=offset,
+            has_next=len(page.rows) > limit,
+            skipped_lines=0,
+        )
 
     @router.put("/{source_id}/settings")
     def save_settings(source_id: str, body: SettingsRequest) -> SourceResponse:
