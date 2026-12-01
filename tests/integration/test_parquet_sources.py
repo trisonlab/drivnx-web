@@ -3,6 +3,7 @@
 import sqlite3
 import time
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import pytest
@@ -12,7 +13,7 @@ from artifacts.schema import read_revision
 from artifacts.workspace import MIGRATIONS_DIR, open_workspace
 from fastapi.testclient import TestClient
 from local_api import sources_api
-from sqlalchemy import URL, create_engine
+from sqlalchemy import URL, Connection, create_engine, event
 from sqlalchemy.pool import NullPool
 
 from ..conftest import posix_only
@@ -366,9 +367,21 @@ def test_no_statistic_of_a_parquet_file_is_sent_or_saved(
 
 
 def downgrade_to(database: Path, revision: str) -> None:
+    """In one transaction, as `artifacts.schema` upgrades: the Python driver doesn't start one around DDL, so a
+    downgrade refused part way, as 0011's is, would otherwise keep the later migrations' changes while the revision
+    stays where it was (DRIVN-67, when 0012's columns were dropped before 0011 refused)."""
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     engine = create_engine(URL.create("sqlite", database=str(database)), poolclass=NullPool)
+
+    @event.listens_for(engine, "connect")
+    def on_connect(dbapi_connection: Any, _record: Any) -> None:
+        dbapi_connection.isolation_level = None
+
+    @event.listens_for(engine, "begin")
+    def on_begin(connection: Connection) -> None:
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+
     try:
         with engine.begin() as connection:
             config.attributes["connection"] = connection
@@ -423,7 +436,7 @@ def test_a_workspace_goes_back_to_0009_with_its_csv_and_database_sources(
         connection.close()
 
     open_workspace(directory).close()
-    assert read_revision(database) == "0011"
+    assert read_revision(database) == "0012"
     assert source_rows(database) == expected
 
 
@@ -438,7 +451,7 @@ def test_a_workspace_with_a_parquet_source_stays_at_0010(
     with pytest.raises(RuntimeError, match="stays at 0010"):
         downgrade_to(database, "0009")
 
-    assert read_revision(database) == "0011"
+    assert read_revision(database) == "0012"
     assert source_rows(database) == expected
 
 

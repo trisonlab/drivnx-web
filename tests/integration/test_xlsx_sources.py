@@ -821,5 +821,5 @@ def test_a_workspace_with_a_workbooks_sheets_stays_at_0011(
     with pytest.raises(RuntimeError, match="stays at 0011"):
         downgrade_to(database, "0010")
 
-    assert read_revision(database) == "0011"
+    assert read_revision(database) == "0012"
     assert dataset_rows(database) == expected
