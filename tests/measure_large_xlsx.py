@@ -149,7 +149,7 @@ def step(workspace_dir: Path, path: Path, name: str, state: dict) -> dict:
         request = {
             "baseline": lambda: client.get("/api/sources"),
             "connect": lambda: client.post("/api/sources", json={"path": str(path)}),
-            "details, first": lambda: client.get(address),
+            "details": lambda: client.get(address),
             "details, again": lambda: client.get(address),
             "first page": lambda: client.get(f"{address}/rows?offset=0"),
             "a deep page": lambda: client.get(f"{address}/rows?offset={state.get('deep', 0)}"),
@@ -191,7 +191,7 @@ def measure(directory: Path, path: Path, deep: int) -> list[tuple[str, dict]]:
     shutil.rmtree(directory / "workspace", ignore_errors=True)
     state: dict = {"deep": deep}
     results = []
-    for name in ("baseline", "connect", "details, first", "details, again", "first page", "a deep page"):
+    for name in ("baseline", "connect", "details", "details, again", "first page", "a deep page"):
         result = in_fresh_process(directory, path, name, state)
         results.append((name, result))
         if name == "connect":

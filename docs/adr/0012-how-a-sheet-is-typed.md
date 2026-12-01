@@ -156,11 +156,14 @@ For decision 7, when a sheet's columns are kept:
   6-column sheet, and 5.0–5.2 s with 555 MB of shared strings (measured through the API on 2026-12-01, as a sheet's
   first details, `duckdb-xlsx-parquet.md`). Later reads go only as far as its header and the header's shared strings,
   0.02 s, so the walk doesn't run on every page.
-- **Decision 7 moves that wait from opening a sheet to choosing it.** Connecting a workbook took 0.06–0.08 s (measured 2026-12-01), and
-  would take about as long as the walk of its first chosen sheet. That stays within the 5 s CSV target on the measured
-  sheets, but a sheet of 15 or more columns would pass it (inferred). The user still waits the same time between
-  connecting and seeing that sheet's columns. Choosing several sheets at once walks each in turn, so choosing many
-  large sheets at once is slow (inferred, not measured).
+- **Decision 7 moves that wait from opening a sheet to choosing it.** Connecting a workbook took 0.06–0.08 s before
+  it. With the walk of its first chosen sheet, connecting it, or choosing a sheet with no kept columns, takes 2.7–3.4 s
+  for the typed 250,000- and 1,048,575-row sheets, and 4.8–5.9 s with 555 MB of shared strings (measured through the
+  API on 2026-12-01: connecting with `tests/measure_large_xlsx.py`, and choosing in a one-off run on its workbooks
+  that deleted a sheet's kept columns and chose it again). That large shared-strings table passes the 5 s CSV target, and a
+  sheet of 15 or more columns would pass it too (inferred). The user still waits the same time between connecting and
+  seeing that sheet's columns. Choosing several sheets at once walks each in turn, so choosing many large sheets at
+  once is slow (inferred, not measured).
 - **A workspace whose sheets were chosen before decision 7** has no kept columns for them, so each such sheet is
   walked on every read until it's chosen again or corrected. Only development workspaces have such sheets: no release
   has been tagged or published (checked 2026-12-01).
