@@ -26,7 +26,7 @@ evidence:
 - path: docs/adr/0011-excel-extension-in-the-wheel.md
   sha256: 8e316dc6554ad07a04cd43959271fc043b4336642ba0bd737ec0c6756271d230
 - path: docs/adr/0012-how-a-sheet-is-typed.md
-  sha256: 3df27ac96531558f0b8de849b1742158f61122dd6cf62a89725da3fa7155c98d
+  sha256: 2cbe54e21261fd569ac838d30b7ed173f77cec2c23b12425803384c36cab50e2
 ---
 # Architecture decisions
 
