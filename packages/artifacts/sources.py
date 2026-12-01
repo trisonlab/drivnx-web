@@ -74,7 +74,7 @@ class StoredSheet:
     # The user's corrections; None where DrivnX finds the range or the header itself (ADR 0012).
     range: str | None = None
     has_header: bool | None = None
-    # Its columns, once it has been read; none before.
+    # Its columns, once it's chosen; none before, or if they couldn't be worked out then (ADR 0012, decision 7).
     fields: tuple[StoredField, ...] = ()
 
 
@@ -428,7 +428,8 @@ def add_parquet_source(engine: Engine, source: StoredParquetSource) -> bool:
 
 
 def add_xlsx_source(engine: Engine, source: StoredXlsxSource) -> bool:
-    """Save a workbook with a dataset for each sheet. False if the path is already connected."""
+    """Save a workbook with a dataset for each sheet, and the columns of each sheet that has them. False if the path
+    is already connected."""
     with write_transaction(engine) as connection:
         added = connection.execute(
             text(
@@ -469,6 +470,8 @@ def add_xlsx_source(engine: Engine, source: StoredXlsxSource) -> bool:
                 for position, sheet in enumerate(source.sheets)
             ],
         )
+        for sheet in source.sheets:
+            _insert_fields(connection, sheet.id, sheet.fields)
     return True
 
 
@@ -1060,7 +1063,7 @@ def _current_sheet(connection: Connection, source_id: str, sheet_id: str):
 def save_sheet_columns(
     engine: Engine, source_id: str, sheet_id: str, fields: tuple[StoredField, ...]
 ) -> None:
-    """Keep a sheet's columns, the first time it's read (ADR 0012). A sheet that has them keeps its own, as
+    """Keep a sheet's columns as it's chosen (ADR 0012, decision 7). A sheet that has them keeps its own, as
     another request may have saved them first. Raise `NoSuchSheet` unless it's a current sheet of the source."""
     with write_transaction(engine) as connection:
         _current_sheet(connection, source_id, sheet_id)

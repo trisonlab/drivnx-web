@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from artifacts.sources import save_sheet_settings
+from artifacts.sources import StoredField, save_sheet_settings
 from fastapi.testclient import TestClient
 
 from ..conftest import posix_only
@@ -341,18 +341,17 @@ def sheet_fields(workspace_dir: Path, sheet: str) -> list[tuple[str, str, str]]:
         database.close()
 
 
-def test_a_sheets_columns_are_kept_when_first_read_and_used_after(
+def test_a_sheets_columns_are_kept_when_its_workbook_is_connected_and_used_after(
     client: TestClient, tmp_path: Path, workspace_dir: Path
 ) -> None:
     # ADR 0012: a sheet's columns are worked out once, so a page doesn't walk the sheet again, and they stay as
-    # first read, as a CSV's do until its settings are saved.
+    # first worked out, as a CSV's do until its settings are saved. Decision 7: when the sheet is chosen, here by
+    # connecting, never by a read. `Customers` isn't chosen, so it isn't walked.
     path = two_sheets(tmp_path)
     source = connect(client, path)
     orders = sheet_id(source, "Orders")
-    assert sheet_fields(workspace_dir, orders) == []
-
-    client.get(f"/api/sources/{source['id']}/sheets/{orders}")
     first = sheet_fields(workspace_dir, orders)
+    assert sheet_fields(workspace_dir, sheet_id(source, "Customers")) == []
     # Amount now holds text only, under the same names.
     workbook(
         path,
@@ -367,6 +366,146 @@ def test_a_sheets_columns_are_kept_when_first_read_and_used_after(
         for column in details["columns"]
     ] == first
     assert sheet_fields(workspace_dir, orders) == first
+
+
+def workspace_dump(workspace_dir: Path) -> list[str]:
+    database = sqlite3.connect(workspace_dir / "workspace.db")
+    try:
+        return list(database.iterdump())
+    finally:
+        database.close()
+
+
+CUSTOMERS = sheet_data("A1:B2", {1: {"A": "name", "B": "joined"}, 2: {"A": "Ann", "B": "yes"}})
+
+
+def choose(client: TestClient, source: dict, *names: str) -> object:
+    return client.put(
+        f"/api/sources/{source['id']}/sheets", json={"sheet_ids": [sheet_id(source, name) for name in names]}
+    )
+
+
+def test_choosing_a_sheet_keeps_its_columns_and_keeps_a_chosen_sheets_own(
+    client: TestClient, tmp_path: Path, workspace_dir: Path
+) -> None:
+    # ADR 0012, decision 7: a sheet's columns are kept when it's chosen. `Orders` was chosen, and its columns
+    # kept, when the workbook was connected.
+    path = workbook(
+        tmp_path / "sales.xlsx",
+        [("Orders", "worksheet", None), ("Customers", "worksheet", None)],
+        content={"Orders": ORDERS, "Customers": CUSTOMERS},
+    )
+    source = connect(client, path)
+    kept = sheet_fields(workspace_dir, sheet_id(source, "Orders"))
+
+    response = choose(client, source, "Orders", "Customers")
+
+    assert response.status_code == 200, response.text
+    assert sheet_fields(workspace_dir, sheet_id(source, "Customers")) == [
+        ("name", "string", "string"),
+        ("joined", "string", "string"),
+    ]
+    assert sheet_fields(workspace_dir, sheet_id(source, "Orders")) == kept
+
+
+def test_a_sheet_corrected_while_it_is_chosen_keeps_its_corrected_columns(
+    client: TestClient, tmp_path: Path, workspace_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # ADR 0012, decision 7: the choice is saved before the sheet is walked, outside the write lock, so its
+    # settings may be saved meanwhile, with the columns they give.
+    path = workbook(
+        tmp_path / "sales.xlsx",
+        [("Orders", "worksheet", None), ("Customers", "worksheet", None)],
+        content={"Orders": ORDERS, "Customers": CUSTOMERS},
+    )
+    source = connect(client, path)
+    customers = sheet_id(source, "Customers")
+    walk = sources_api.sheet_layout
+    corrected: list[str] = []
+
+    def corrected_meanwhile(*args, **kwargs):
+        monkeypatch.setattr(sources_api, "sheet_layout", walk)
+        corrected.append(
+            save_sheet_settings(
+                client.app.state.workspace.engine,
+                source["id"],
+                customers,
+                "A1:A2",
+                False,
+                (StoredField("column0", "string", "string"),),
+            )
+        )
+        return walk(*args, **kwargs)
+
+    monkeypatch.setattr(sources_api, "sheet_layout", corrected_meanwhile)
+    response = choose(client, source, "Orders", "Customers")
+
+    assert response.status_code == 200, response.text
+    assert sheet_fields(workspace_dir, corrected[0]) == [("column0", "string", "string")]
+    assert sheet_fields(workspace_dir, customers) == []
+
+
+# `Orders` with a row whose number isn't one, which the walk refuses.
+DAMAGED_ORDERS = ORDERS.replace("</sheetData>", '<row r="x"><c><v>9</v></c></row></sheetData>')
+
+
+def test_a_workbook_whose_chosen_sheet_cant_be_walked_is_connected_and_its_details_say_why(
+    client: TestClient, tmp_path: Path, workspace_dir: Path
+) -> None:
+    # ADR 0012, decision 7: a failed walk doesn't refuse the connection. The sheet is kept without columns.
+    path = workbook(tmp_path / "sales.xlsx", [("Orders", "worksheet", None)], content={"Orders": DAMAGED_ORDERS})
+
+    response = client.post("/api/sources", json={"path": str(path)})
+
+    assert response.status_code == 201, response.text
+    source = response.json()
+    orders = sheet_id(source, "Orders")
+    assert source["sheets"] == [{"id": orders, "name": "Orders", "hidden": False, "chosen": True}]
+    assert sheet_fields(workspace_dir, orders) == []
+    details = client.get(f"/api/sources/{source['id']}/sheets/{orders}")
+    assert details.status_code == 409, details.text
+    assert details.json()["detail"] == "This file isn't an Excel workbook, so it can't be read as one."
+
+
+def test_a_sheet_that_cant_be_walked_is_still_chosen_without_columns(
+    client: TestClient, tmp_path: Path, workspace_dir: Path
+) -> None:
+    # ADR 0012, decision 7: a failed walk doesn't refuse the choice.
+    path = workbook(
+        tmp_path / "sales.xlsx",
+        [("Orders", "worksheet", None), ("Customers", "worksheet", None)],
+        content={"Orders": ORDERS, "Customers": DAMAGED_ORDERS},
+    )
+    source = connect(client, path)
+
+    response = choose(client, source, "Orders", "Customers")
+
+    assert response.status_code == 200, response.text
+    assert [sheet["chosen"] for sheet in response.json()["sheets"]] == [True, True]
+    assert sheet_fields(workspace_dir, sheet_id(source, "Customers")) == []
+
+
+def test_a_sheet_with_no_kept_columns_is_read_and_nothing_is_saved(
+    client: TestClient, tmp_path: Path, workspace_dir: Path
+) -> None:
+    # ADR 0012, decision 7, and DRIVN-8/AC-13: no GET changes workspace data. A sheet chosen before decision 7 has
+    # no columns kept, so each read works them out again.
+    source = connect(client, two_sheets(tmp_path))
+    orders = sheet_id(source, "Orders")
+    database = sqlite3.connect(workspace_dir / "workspace.db")
+    with database:
+        database.execute("DELETE FROM field WHERE dataset_id = ?", (orders,))
+    database.close()
+    before = workspace_dump(workspace_dir)
+
+    details = client.get(f"/api/sources/{source['id']}/sheets/{orders}")
+    page = client.get(f"/api/sources/{source['id']}/sheets/{orders}/rows")
+
+    assert details.status_code == 200, details.text
+    assert [column["physical_type"] for column in details.json()["columns"]] == ["number", "mixed"]
+    assert page.status_code == 200, page.text
+    assert values(page.json()) == [["1", "10"], ["2", "12.5"], ["3", "n/a"], ["4", "7"]]
+    assert workspace_dump(workspace_dir) == before
 
 
 def test_once_a_sheets_columns_are_kept_it_is_read_no_further_than_its_header(
@@ -638,11 +777,11 @@ def test_a_sheet_that_isnt_chosen_has_no_settings_to_save(client: TestClient, tm
     assert response.json()["detail"] == NOT_CHOSEN
 
 
-@pytest.mark.parametrize("request_made", ["details", "rows", "settings"])
 def test_a_sheet_corrected_by_another_request_meanwhile_is_no_longer_found(
-    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request_made: str
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Its settings are saved while this request reads the file, so its id is no longer a current sheet's.
+    # Its settings are saved while this request reads the file, so its id is no longer a current sheet's. Only a
+    # save can find that out: a read saves nothing (ADR 0012, decision 7), so it answers with what it read.
     source = connect(client, q3_sales(tmp_path))
     orders = sheet_id(source, "Orders")
     walk = sources_api.sheet_layout
@@ -653,12 +792,7 @@ def test_a_sheet_corrected_by_another_request_meanwhile_is_no_longer_found(
         return walk(*args, **kwargs)
 
     monkeypatch.setattr(sources_api, "sheet_layout", corrected_meanwhile)
-    address = f"/api/sources/{source['id']}/sheets/{orders}"
-    response = {
-        "details": lambda: client.get(address),
-        "rows": lambda: client.get(f"{address}/rows"),
-        "settings": lambda: save(client, source, orders, range="B3:D6", has_header=True),
-    }[request_made]()
+    response = save(client, source, orders, range="B3:D6", has_header=True)
 
     assert response.status_code == 404, response.text
     assert response.json()["detail"] == "There's no such sheet."

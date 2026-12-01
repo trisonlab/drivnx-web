@@ -4,9 +4,9 @@
 it runs, and should be on the disk being measured. Everything is removed afterwards, also after a failure. Not a
 test: pytest doesn't collect this, as the figures depend on the machine.
 
-Each step runs in a fresh process, so its peak memory is its own: connecting, a sheet's details the first time
-(the walk of its first 100,000 rows, then saving its columns), its details again (read only as far as its header,
-ADR 0012), its first page and a page deep in it. The workbook is dropped from the page cache before each step, so
+Each step runs in a fresh process, so its peak memory is its own: connecting (with the walk of the chosen sheet's
+first 100,000 rows, then saving its columns, ADR 0012 decision 7), a sheet's details twice (read only as far as its
+header), its first page and a page deep in it. The workbook is dropped from the page cache before each step, so
 the step reads the disk. Times are from sending the request to its answer; memory is the process's peak RSS, the
 app's own included, so a baseline step that only signs in is measured too.
 """
@@ -14,7 +14,6 @@ app's own included, so a baseline step that only signs in is measured too.
 import json
 import os
 import random
-import resource
 import shutil
 import subprocess
 import sys
@@ -133,6 +132,9 @@ def _client(workspace_dir: Path):
 
 
 def _peak_mib() -> float:
+    # Here, not at the top: Windows has no `resource`, and a test file importing it stops collection there.
+    import resource
+
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     # Kilobytes on Linux, bytes on macOS.
     return peak / 1024 / (1024 if sys.platform == "darwin" else 1)

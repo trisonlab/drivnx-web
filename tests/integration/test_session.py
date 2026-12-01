@@ -17,6 +17,7 @@ from local_api.app import create_app
 from local_api.session import LAUNCH_CODE_LIFETIME_SECONDS, LaunchSession
 
 from ..conftest import REPO_ROOT, Launch, StartDrivnX, posix_only
+from ..xlsx_writer import workbook
 
 
 @pytest.mark.parametrize(
@@ -272,6 +273,21 @@ def test_get_and_head_routes_change_no_workspace_data(tmp_path: Path) -> None:
     while client.get(f"/api/profile-runs/{run_id}").json()["status"] == "running":
         assert time.monotonic() < deadline
         time.sleep(0.01)
+    # A workbook's sheet routes, with a chosen sheet to read (ADR 0012, decision 7).
+    sales = workbook(
+        tmp_path / "sales.xlsx",
+        [("Orders", "worksheet", None)],
+        content={
+            "Orders": '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>id</t></is></c></row>'
+            '<row r="2"><c r="A2"><v>1</v></c></row></sheetData>'
+        },
+    )
+    book = client.post("/api/sources", json={"path": str(sales)})
+    assert book.status_code == 201, book.text
+    sheet_ids = {
+        "source_id": book.json()["id"],
+        "sheet_id": book.json()["sheets"][0]["id"],
+    }
 
     def snapshot() -> list[str]:
         connection = sqlite3.connect(tmp_path / "workspace" / "workspace.db")
@@ -290,6 +306,8 @@ def test_get_and_head_routes_change_no_workspace_data(tmp_path: Path) -> None:
     # DRIVN-9/AC-34
     assert ("GET", "/api/findings") in api_reads(client)
     assert ("GET", "/api/profile-runs/{run_id}/values") in api_reads(client)
+    assert ("GET", "/api/sources/{source_id}/sheets/{sheet_id}") in api_reads(client)
+    assert ("GET", "/api/sources/{source_id}/sheets/{sheet_id}/rows") in api_reads(client)
     params = {
         "/api/findings": {"profile_run_id": run_id},
         "/api/profile-runs/{run_id}/values": {"column": "name", "confirmed": "true"},
@@ -306,10 +324,9 @@ def test_get_and_head_routes_change_no_workspace_data(tmp_path: Path) -> None:
 
     for method, path in [read for read in api_reads(client) if read not in database_reads]:
         # A literal {source_id} would only ever reach the 404, and read nothing.
-        response = client.request(
-            method, path.format(source_id=source_id, run_id=run_id), params=params.get(path)
-        )
-        assert response.status_code == 200
+        ids = sheet_ids if "{sheet_id}" in path else {"source_id": source_id, "run_id": run_id}
+        response = client.request(method, path.format(**ids), params=params.get(path))
+        assert response.status_code == 200, (path, response.text)
 
     assert snapshot() == before
 

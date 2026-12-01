@@ -63,7 +63,7 @@ def sheet(workspace: Workspace, name: str) -> StoredSheet:
 def test_a_sheets_columns_are_kept_with_it_and_its_range_and_header_are_its_own_until_corrected(
     workspace: Workspace,
 ) -> None:
-    # DRIVN-60/AC-03: a sheet's columns are worked out the first time it's read (ADR 0012), and kept, as a
+    # DRIVN-60/AC-03: a sheet's columns are worked out when it's chosen (ADR 0012, decision 7), and kept, as a
     # CSV's are. No range or header is saved until the user corrects one.
     sales(workspace)
 

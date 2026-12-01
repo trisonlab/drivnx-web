@@ -1,6 +1,6 @@
 # 0012 — How a sheet is read and typed: DuckDB reads the values, DrivnX decides the range, header and types
 
-- **Status:** Accepted 2026-11-30
+- **Status:** Accepted 2026-11-30; amended 2026-12-01 (decision 7)
 - **Date:** 2026-11-30
 - **Source:**
   - Spec `DRIVN-60` revision 1: AC-03, AC-04, AC-05 and AC-10, and its decision "A mixed column takes the type most of
@@ -12,6 +12,10 @@
     and the plan with its eight decisions.
   - The research note `.ai/knowledge/dependencies/duckdb-xlsx-parquet.md`, sections "XLSX through `read_xlsx`" and
     "Typing a sheet: the DRIVN-67 spike", whose runs this ADR quotes.
+  - For decision 7: DRIVN-67's verification on 2026-12-01, where `test_session.py`'s
+    `test_get_and_head_routes_change_no_workspace_data` (DRIVN-8/AC-13) found that the sheet GET routes saved a
+    sheet's columns the first time they read it. The user asked for the options to be compared and the choice
+    recorded here.
 
 ## Context
 
@@ -106,6 +110,20 @@ under 2 GB holds at most about 2.2 GB of distinct strings (about 1.1 times their
 backstop. ADR 0011's decision 5 had sent this question to DRIVN-60 as a new revision. The user decided on 2026-11-30
 that reusing the limit and the messages needs none.
 
+**7. A sheet's columns are kept when it's chosen, never when it's read.** DRIVN-8/AC-13 says no GET or HEAD route
+under `/api` changes workspace data, and ADR 0001's guard lets those methods through without an `Origin` header
+because they don't. The columns aren't a cache either: their field ids are what a profile's results and evidence point
+at (DRIVN-68). So they're saved by the requests that already write, as a CSV's are saved when it's connected:
+- **Connecting a workbook** walks its first chosen sheet and saves the source with that sheet's columns in one write.
+- **Choosing sheets** (`PUT …/sheets`) saves the choice, then walks each chosen sheet that has no columns yet, outside
+  the write lock, and keeps its columns with `save_sheet_columns`. If two requests race, the columns saved first stay.
+- **Correcting a range or header** (`PUT …/settings`) saves the columns it gives, as before.
+- **`GET …/sheets/{id}` and `GET …/sheets/{id}/rows` only read.** A sheet with no kept columns is walked on every read
+  and nothing is saved. That happens when its walk failed as it was chosen, or when it was chosen before this
+  decision. A sheet whose header has changed in the file since is walked on every read too, as before.
+- **A walk that fails when a sheet is chosen** doesn't refuse the connection or the choice. The sheet is kept without
+  columns, and its details show the walk's error when they're opened, as before.
+
 ## Alternatives considered
 
 - **DrivnX reads every cell itself and hands DuckDB the text:** full control, but a second reader beside the bundled
@@ -119,12 +137,33 @@ that reusing the limit and the messages needs none.
   is unknown. Both hold strings outside `memory_limit`.
 - **Every XLSX column as text for now:** AC-04 and AC-05 unmet, so a spec revision.
 
+For decision 7, when a sheet's columns are kept:
+- **When its details are first read,** as DRIVN-67 was first built. Only a sheet that's opened costs a walk, but a GET
+  writes, which breaks DRIVN-8/AC-13.
+- **By a POST that works out and keeps a sheet's columns, which the screen calls before reading it.** It's lazy and
+  honest about the write. But the route exists only to fill what a GET then reads, the screen has to call the two in
+  order, and the GETs still need decision 7's read-only fallback. That's two requests where one write already
+  happens.
+- **By amending AC-13 so that a GET may save what it worked out.** This is the smallest change to the code, but it
+  revises an approved security criterion. That criterion is what lets ADR 0001's guard pass a GET without an `Origin`,
+  and the route check in `test_session.py` would need a list of exceptions that later routes could join.
+- **In the process's memory.** Nothing is written, but the columns are lost at each restart, and their field ids have
+  to last for DRIVN-68's results to point at them.
+
 ## Consequences
 
-- **The walk costs time the first time a sheet's details are opened:** about 5–6 µs a cell, so 3.2–3.8 s for the
-  first 100,000 rows of a 6-column sheet, and 5.0–5.2 s with 555 MB of shared strings (measured through the API on
-  2026-12-01, `duckdb-xlsx-parquet.md`). DRIVN-67 saves a sheet's columns then. Later reads go only as far as its
-  header and the header's shared strings, 0.02 s, so the walk doesn't run on every page.
+- **The walk costs time once for each sheet:** about 5–6 µs a cell, so 3.2–3.8 s for the first 100,000 rows of a
+  6-column sheet, and 5.0–5.2 s with 555 MB of shared strings (measured through the API on 2026-12-01, as a sheet's
+  first details, `duckdb-xlsx-parquet.md`). Later reads go only as far as its header and the header's shared strings,
+  0.02 s, so the walk doesn't run on every page.
+- **Decision 7 moves that wait from opening a sheet to choosing it.** Connecting a workbook took 0.06–0.08 s (measured 2026-12-01), and
+  would take about as long as the walk of its first chosen sheet. That stays within the 5 s CSV target on the measured
+  sheets, but a sheet of 15 or more columns would pass it (inferred). The user still waits the same time between
+  connecting and seeing that sheet's columns. Choosing several sheets at once walks each in turn, so choosing many
+  large sheets at once is slow (inferred, not measured).
+- **A workspace whose sheets were chosen before decision 7** has no kept columns for them, so each such sheet is
+  walked on every read until it's chosen again or corrected. Only development workspaces have such sheets: no release
+  has been tagged or published (checked 2026-12-01).
 - **A walk of the whole sheet,** which a full profile's not-fitting count needs in DRIVN-68, is slow. 468 s over a
   2.36 GB sheet was measured while another process used 3.5 cores, so that figure is high. DRIVN-68 re-measures it, and
   decides what a full profile counts.

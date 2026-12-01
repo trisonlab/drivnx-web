@@ -4,7 +4,7 @@ import os
 import re
 import uuid
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -350,6 +350,17 @@ def _stored_fields(layout: SheetLayout) -> tuple[StoredField, ...]:
     )
 
 
+def _chosen_columns(
+    path: Path, sheet: str, chosen_range: str | None = None, has_header: bool | None = None
+) -> tuple[StoredField, ...]:
+    """A sheet's columns as it's chosen, or none when its walk fails. The choice stands, and its details say why when
+    they're read (ADR 0012, decision 7)."""
+    try:
+        return _stored_fields(sheet_layout(path, sheet, chosen_range, has_header))
+    except (NotAWorkbook, TooLargeToUnpack, SheetUnreadable, OSError):
+        return ()
+
+
 def _sheet_response(sheet: StoredSheet, layout: SheetLayout) -> SheetDetailResponse:
     return SheetDetailResponse(
         id=sheet.id,
@@ -545,7 +556,14 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
             size_bytes=stat.st_size,
             modified_at=modified_at(stat),
             sheets=tuple(
-                StoredSheet(uuid.uuid4().hex, sheet.name, sheet.hidden, index == chosen)
+                StoredSheet(
+                    uuid.uuid4().hex,
+                    sheet.name,
+                    sheet.hidden,
+                    index == chosen,
+                    # Kept as it's chosen (ADR 0012, decision 7).
+                    fields=_chosen_columns(path, sheet.name) if index == chosen else (),
+                )
                 for index, sheet in enumerate(sheets)
             ),
         )
@@ -571,6 +589,13 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
             raise HTTPException(status_code=422, detail=NOT_A_SHEET) from None
         chosen = find_source(workspace.engine, source_id)
         assert isinstance(chosen, StoredXlsxSource)
+        # Each chosen sheet's columns, kept when it's chosen and outside the write lock (ADR 0012, decision 7).
+        for sheet in chosen.sheets:
+            if sheet.chosen and not sheet.fields:
+                fields = _chosen_columns(chosen.path, sheet.name, sheet.range, sheet.has_header)
+                with suppress(NoSuchSheet):
+                    # Unless its settings were saved meanwhile, with the columns they give.
+                    save_sheet_columns(workspace.engine, source_id, sheet.id, fields)
         return _xlsx_response(chosen)
 
     def _chosen_sheet(source_id: str, sheet_id: str) -> tuple[StoredXlsxSource, StoredSheet]:
@@ -591,7 +616,8 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
         return source, sheet
 
     def _layout(source: StoredXlsxSource, sheet: StoredSheet) -> SheetLayout:
-        """The sheet's range and header, with its columns as first read, which are kept then (ADR 0012)."""
+        """The sheet's range and header, with its kept columns. A GET saves nothing (DRIVN-8 AC-13), so a sheet
+        with none kept is walked on each read (ADR 0012, decision 7)."""
         kept = tuple(
             SheetColumn(field.name, field.physical_type, field.normalised_type, 0)
             for field in sheet.fields
@@ -605,14 +631,7 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
                 # Unless the file's header has changed since.
                 if [column.name for column in kept] == [column.name for column in found.columns]:
                     return replace(found, columns=kept)
-            layout = sheet_layout(source.path, sheet.name, sheet.range, sheet.has_header)
-        if not kept:
-            try:
-                save_sheet_columns(workspace.engine, source.id, sheet.id, _stored_fields(layout))
-            except NoSuchSheet:
-                # Its settings were saved meanwhile, so it's another sheet now.
-                raise HTTPException(status_code=404, detail=NO_SUCH_SHEET) from None
-        return layout
+            return sheet_layout(source.path, sheet.name, sheet.range, sheet.has_header)
 
     @router.get("/{source_id}/sheets/{sheet_id}")
     def get_sheet(source_id: str, sheet_id: str) -> SheetDetailResponse:
