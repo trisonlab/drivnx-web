@@ -17,70 +17,10 @@ from fastapi.testclient import TestClient
 from local_api import sources_api
 
 from ..conftest import StartDrivnX
+from ..xlsx_writer import workbook
 from .test_credential_store import NO_STORE
 from .test_parquet_sources import downgrade_to
 from .test_session import sign_in
-
-MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
-RELATIONSHIPS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-PACKAGE_RELATIONSHIPS = "http://schemas.openxmlformats.org/package/2006/relationships"
-CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml"
-
-
-def workbook(path: Path, sheets: list[tuple[str, str, str | None]]) -> Path:
-    """A workbook of these sheets, each `(name, "worksheet" or "chartsheet", state)`, where state
-    is None, "hidden" or "veryHidden". Written by hand, not by DrivnX or the reader it uses."""
-    overrides, entries, relationships, parts = [], [], [], {}
-    for number, (name, kind, state) in enumerate(sheets, start=1):
-        part = f"{kind}s/sheet{number}.xml"
-        overrides.append(
-            f'<Override PartName="/xl/{part}" ContentType="{CONTENT_TYPE}.{kind}+xml"/>'
-        )
-        shown = f' state="{state}"' if state else ""
-        entries.append(f'<sheet name="{name}" sheetId="{number}"{shown} r:id="rId{number}"/>')
-        relationships.append(
-            f'<Relationship Id="rId{number}" Type="{RELATIONSHIPS}/{kind}" Target="{part}"/>'
-        )
-        if kind == "worksheet":
-            parts[f"xl/{part}"] = (
-                f'<worksheet xmlns="{MAIN}"><sheetData>'
-                '<row r="1"><c r="A1" t="inlineStr"><is><t>id</t></is></c></row>'
-                '<row r="2"><c r="A2"><v>1</v></c></row>'
-                "</sheetData></worksheet>"
-            )
-        else:
-            parts[f"xl/{part}"] = (
-                f'<chartsheet xmlns="{MAIN}"><sheetViews><sheetView workbookViewId="0"/>'
-                "</sheetViews></chartsheet>"
-            )
-    parts = {
-        "[Content_Types].xml": (
-            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-            f'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-            '<Default Extension="xml" ContentType="application/xml"/>'
-            f'<Override PartName="/xl/workbook.xml" ContentType="{CONTENT_TYPE}.sheet.main+xml"/>'
-            f"{''.join(overrides)}</Types>"
-        ),
-        "_rels/.rels": (
-            f'<Relationships xmlns="{PACKAGE_RELATIONSHIPS}">'
-            f'<Relationship Id="rId1" Type="{RELATIONSHIPS}/officeDocument" Target="xl/workbook.xml"/>'
-            "</Relationships>"
-        ),
-        "xl/workbook.xml": (
-            f'<workbook xmlns="{MAIN}" xmlns:r="{RELATIONSHIPS}">'
-            f"<sheets>{''.join(entries)}</sheets></workbook>"
-        ),
-        "xl/_rels/workbook.xml.rels": (
-            f'<Relationships xmlns="{PACKAGE_RELATIONSHIPS}">{"".join(relationships)}</Relationships>'
-        ),
-        **parts,
-    }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, content in parts.items():
-            archive.writestr(name, content)
-    return path
-
 
 def sales(directory: Path) -> Path:
     """The spec's `sales.xlsx`: `Orders`, then `Customers` hidden, then the chart sheet `Trend`."""
@@ -881,5 +821,5 @@ def test_a_workspace_with_a_workbooks_sheets_stays_at_0011(
     with pytest.raises(RuntimeError, match="stays at 0011"):
         downgrade_to(database, "0010")
 
-    assert read_revision(database) == "0011"
+    assert read_revision(database) == "0012"
     assert dataset_rows(database) == expected

@@ -7,8 +7,6 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from artifacts.profiles import (
     find_listed_profile_run,
     list_profile_runs,
@@ -31,8 +29,8 @@ from artifacts.sources import (
     save_selection,
 )
 from artifacts.workspace import MIGRATIONS_DIR, Workspace, open_workspace
-from sqlalchemy import URL, create_engine
-from sqlalchemy.pool import NullPool
+
+from .test_parquet_sources import downgrade_to
 
 SOURCE = StoredPostgresSource(
     id="a" * 32,
@@ -111,6 +109,9 @@ NEW_COLUMNS = {
     # Added by 0011.
     "sheet_position",
     "hidden",
+    # Added by 0012.
+    "sheet_range",
+    "sheet_has_header",
 }
 
 
@@ -136,7 +137,9 @@ def test_a_workspace_at_0007_keeps_its_csv_sources_runs_and_one_current_dataset(
     shutil.copytree(
         MIGRATIONS_DIR,
         before,
-        ignore=shutil.ignore_patterns("0008_*", "0009_*", "0010_*", "0011_*", "__pycache__"),
+        ignore=shutil.ignore_patterns(
+            "0008_*", "0009_*", "0010_*", "0011_*", "0012_*", "__pycache__"
+        ),
     )
     directory = tmp_path / "workspace"
     open_workspace(directory, before).close()
@@ -150,7 +153,7 @@ def test_a_workspace_at_0007_keeps_its_csv_sources_runs_and_one_current_dataset(
 
     open_workspace(directory).close()
 
-    assert read_revision(database) == "0011"
+    assert read_revision(database) == "0012"
     assert {table: rows(database, table) for table in TABLES} == expected
     connection = sqlite3.connect(database)
     try:
@@ -163,15 +166,7 @@ def test_a_workspace_at_0007_keeps_its_csv_sources_runs_and_one_current_dataset(
 
 
 def downgrade_to_0007(database: Path) -> None:
-    config = Config()
-    config.set_main_option("script_location", str(MIGRATIONS_DIR))
-    engine = create_engine(URL.create("sqlite", database=str(database)), poolclass=NullPool)
-    try:
-        with engine.begin() as connection:
-            config.attributes["connection"] = connection
-            command.downgrade(config, "0007")
-    finally:
-        engine.dispose()
+    downgrade_to(database, "0007")
 
 
 def test_a_workspace_goes_back_to_0007_unless_it_has_a_databases_objects(
@@ -216,7 +211,7 @@ def test_a_workspace_goes_back_to_0007_unless_it_has_a_databases_objects(
     with pytest.raises(RuntimeError, match="stays at 0008"):
         downgrade_to_0007(database)
     # The whole downgrade is undone, 0009's too: the workspace is still at the newest revision.
-    assert read_revision(database) == "0011"
+    assert read_revision(database) == "0012"
 
 
 @pytest.fixture

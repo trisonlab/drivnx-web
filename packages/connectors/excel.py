@@ -1,14 +1,26 @@
 """XLSX through DuckDB's `excel` extension, which the wheel carries, as it does PostgreSQL's (ADR 0006)."""
 
 import os
+import re
 import struct
 import zipfile
 import zlib
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from xml.etree import ElementTree
 
 import duckdb
+
+from connectors.csv_files import (
+    MAX_CELL_CHARACTERS,
+    CsvPage,
+    duckdb_connection,
+    literal_path,
+    names_from_row,
+)
+from connectors.parquet_files import PAGE_OUT_OF_MEMORY
 
 # Filled by the wheel build for each tested platform, and by `uv sync` for this machine.
 EXTENSIONS = Path(__file__).parent / "excel_extension"
@@ -124,16 +136,17 @@ def _local(tag: str) -> str:
     return tag.rpartition("}")[2]
 
 
-def list_sheets(path: Path) -> tuple[Sheet, ...]:
-    """The workbook's worksheets in workbook order, from `xl/workbook.xml`, as DuckDB's reader
-    can't list them. A chart sheet holds no cells, so it isn't one. `ElementTree` never fetches
-    an external entity, and expat limits how far entities expand. Raise `NotAWorkbook` if the
-    archive isn't one, and `TooLargeToUnpack` before reading a part if it would unpack too far."""
+@contextmanager
+def _opened(path: Path) -> Iterator[zipfile.ZipFile]:
+    """The workbook's archive, once its ZIP says it unpacks within AC-06's limits. Raise `TooLargeToUnpack` before
+    any part is read if it would unpack too far, and `NotAWorkbook` for damage, in the archive or in what's read
+    from it inside the block. `ElementTree` never fetches an external entity, and expat limits how far entities
+    expand."""
     try:
         with zipfile.ZipFile(path) as archive:
             # As its central directory says. `zipfile` stops a part at its stated size and then
-            # fails its CRC, so a part that understates is refused as damaged. DuckDB's reader,
-            # which reads the sheets, unzips on its own (DRIVN-67).
+            # fails its CRC, so a part that understates is refused as damaged. The extension trusts
+            # a part's stated size too, so this bounds what `read_xlsx` unpacks (ADR 0012).
             unpacked = sum(part.file_size for part in archive.infolist())
             if unpacked > UNPACK_LIMIT:
                 raise TooLargeToUnpack(
@@ -145,8 +158,7 @@ def list_sheets(path: Path) -> tuple[Sheet, ...]:
                     "This workbook would take far more space to unpack than its size on disk, so"
                     " DrivnX won't read it."
                 )
-            workbook = ElementTree.fromstring(archive.read("xl/workbook.xml"))
-            relationships = ElementTree.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
+            yield archive
     except (
         zipfile.BadZipFile,
         KeyError,
@@ -159,6 +171,15 @@ def list_sheets(path: Path) -> tuple[Sheet, ...]:
         # `zipfile` won't open as the ZIP says it's encrypted or packed in a way it can't unpack
         # (`NotImplementedError` is a `RuntimeError`), or a name the ZIP says is UTF-8 and isn't.
         raise NotAWorkbook from None
+
+
+def list_sheets(path: Path) -> tuple[Sheet, ...]:
+    """The workbook's worksheets in workbook order, from `xl/workbook.xml`, as DuckDB's reader
+    can't list them. A chart sheet holds no cells, so it isn't one. Raise `NotAWorkbook` if the
+    archive isn't one, and `TooLargeToUnpack` before reading a part if it would unpack too far."""
+    with _opened(path) as archive:
+        workbook = ElementTree.fromstring(archive.read("xl/workbook.xml"))
+        relationships = ElementTree.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
     kinds = {
         relationship.get("Id"): relationship.get("Type", "").rpartition("/")[2]
         for relationship in relationships
@@ -179,6 +200,590 @@ def list_sheets(path: Path) -> tuple[Sheet, ...]:
             names.add(name)
             sheets.append(Sheet(name, entry.get("state") in ("hidden", "veryHidden")))
     return tuple(sheets)
+
+
+@dataclass(frozen=True)
+class SheetColumn:
+    name: str
+    # The kind of cell Excel holds in it, or "mixed" for more than one (ADR 0012).
+    kind: str
+    # Its type in ADR 0003's names: the kind most of its non-empty cells share, a tie being "string".
+    column_type: str
+    not_fitting: int
+
+
+@dataclass(frozen=True)
+class SheetLayout:
+    range: str
+    has_header: bool
+    date1904: bool
+    columns: tuple[SheetColumn, ...]
+
+
+CELL_REFERENCE = re.compile(r"([A-Z]{1,3})([1-9][0-9]{0,6})")
+# A column is typed from its first rows below the header: as many as a fast profile measures of a file, profiling's
+# `FIRST_ROWS` (ADR 0012).
+TYPED_ROWS = 100_000
+# The types a kind of cell gives a column, in ADR 0003's names; any other kind is text.
+TYPES = {kind: kind for kind in ("number", "date", "time", "timestamp", "boolean")}
+
+
+def _column_number(letters: str) -> int:
+    number = 0
+    for letter in letters:
+        number = number * 26 + ord(letter) - ord("A") + 1
+    return number
+
+
+def _column_letters(number: int) -> str:
+    letters = ""
+    while number:
+        number, remainder = divmod(number - 1, 26)
+        letters = chr(ord("A") + remainder) + letters
+    return letters
+
+
+def _position(reference: str) -> tuple[int, int]:
+    """A cell's column and row, from 1, as `B3` gives (2, 3)."""
+    found = CELL_REFERENCE.fullmatch(reference)
+    if found is None:
+        raise NotAWorkbook
+    return _column_number(found[1]), int(found[2])
+
+
+@dataclass(frozen=True)
+class _Parts:
+    """Where a worksheet and the workbook's styles and shared strings are in the archive."""
+
+    sheet: str
+    styles: str | None
+    strings: str | None
+    # Whether its dates count from 1904-01-01, not 1899-12-30 (`workbookPr`).
+    date1904: bool
+
+
+def _parts(archive: zipfile.ZipFile, sheet: str) -> _Parts:
+    """From `xl/workbook.xml` and its relationships. Raise `NotAWorkbook` if there's no such worksheet."""
+    workbook = ElementTree.fromstring(archive.read("xl/workbook.xml"))
+    relationships = ElementTree.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
+    # Relative to `xl/`, or from the archive's root when it starts with `/`.
+    targets = {
+        relationship.get("Id"): (
+            relationship.get("Type", "").rpartition("/")[2],
+            target[1:] if (target := relationship.get("Target", "")).startswith("/") else f"xl/{target}",
+        )
+        for relationship in relationships
+        if _local(relationship.tag) == "Relationship"
+    }
+    by_type = {kind: target for kind, target in targets.values()}
+    for entry in workbook.iter():
+        if _local(entry.tag) == "sheet" and entry.get("name") == sheet:
+            found = next(
+                (targets.get(value) for key, value in entry.attrib.items() if _local(key) == "id"),
+                None,
+            )
+            if found is None or found[0] != "worksheet":
+                break
+            properties = next(
+                (entry for entry in workbook if _local(entry.tag) == "workbookPr"), None
+            )
+            date1904 = properties is not None and properties.get("date1904") in ("1", "true")
+            return _Parts(found[1], by_type.get("styles"), by_type.get("sharedStrings"), date1904)
+    raise NotAWorkbook
+
+
+# Text that reads as a boolean, in any case and trimmed, as a CSV's would (ADR 0012).
+BOOLEAN_TEXT = ("TRUE", "FALSE")
+
+
+def _shared_strings(
+    archive: zipfile.ZipFile, part: str | None, wanted: set[int], find_booleans: bool = True
+) -> tuple[frozenset[int], dict[int, str]]:
+    """The positions of the shared strings that read TRUE or FALSE, and the text of those `wanted`, the header's.
+    No other string is kept, and `<sst>` is emptied after each one, so a table of any size takes no more memory.
+    Without `find_booleans`, it reads no further than the last string wanted."""
+    booleans, texts = set(), {}
+    if part is None or not (wanted or find_booleans):
+        return frozenset(), texts
+    with archive.open(part) as stream:
+        table = None
+        position = 0
+        for event, element in ElementTree.iterparse(stream, events=("start", "end")):
+            name = _local(element.tag)
+            if event == "start":
+                if name == "sst":
+                    table = element
+            elif name == "si":
+                text = _runs(element)
+                if find_booleans and text.strip().upper() in BOOLEAN_TEXT:
+                    booleans.add(position)
+                if position in wanted:
+                    texts[position] = text
+                position += 1
+                if table is not None:
+                    table.clear()
+                if not find_booleans and len(texts) == len(wanted):
+                    break
+    return frozenset(booleans), texts
+
+
+def _runs(element: ElementTree.Element) -> str:
+    """A string's text: its `<t>`, or its rich text runs' joined. A phonetic run (`rPh`) isn't shown."""
+    text = []
+    for child in element:
+        name = _local(child.tag)
+        if name == "t":
+            text.append(child.text or "")
+        elif name == "r":
+            text.extend(part.text or "" for part in child if _local(part.tag) == "t")
+    return "".join(text)
+
+
+# Excel's built-in number formats that show a number as a date, a time or both (ECMA-376 Part 1, 18.8.30): 27 to
+# 36 and 50 to 58 are East Asian dates, shown by the locale. 46, `[h]:mm:ss`, is an elapsed time (ADR 0012).
+BUILT_IN_FORMATS = {
+    **dict.fromkeys([*range(14, 18), *range(27, 37), *range(50, 59)], "date"),
+    **dict.fromkeys([18, 19, 20, 21, 45, 47], "time"),
+    22: "timestamp",
+}
+# Parts of a format code that show no date or time: quoted text, an escaped character, a bracketed colour, locale
+# or condition, and the characters that `_` pads or `*` repeats.
+NOT_SHOWN = re.compile(r'"[^"]*"|\\.|\[[^\]]*\]|_.|\*.')
+# An elapsed time, as `[h]:mm`, can pass 24 hours, so it's no time of day.
+ELAPSED = re.compile(r"\[(?:h+|m+|s+)\]", re.IGNORECASE)
+
+
+def _format_kind(code: str) -> str:
+    """What a custom format code shows a number as: "date", "time", "timestamp" or "number" (ADR 0012)."""
+    if ELAPSED.search(code):
+        return "number"
+    # The first section is for positive numbers, which a date is.
+    shown = NOT_SHOWN.sub("", code.split(";")[0]).lower()
+    has_time = "h" in shown or "s" in shown
+    # `m` is minutes beside an hour or a second, and a month alone.
+    has_date = "y" in shown or "d" in shown or ("m" in shown and not has_time)
+    if has_date and has_time:
+        return "timestamp"
+    return "date" if has_date else "time" if has_time else "number"
+
+
+def _style_kinds(archive: zipfile.ZipFile, part: str | None) -> tuple[str, ...]:
+    """What each cell style shows a number as, by its position in `cellXfs`."""
+    if part is None:
+        return ()
+    styles = ElementTree.fromstring(archive.read(part))
+    custom = {
+        entry.get("numFmtId"): entry.get("formatCode", "")
+        for entry in styles.iter()
+        if _local(entry.tag) == "numFmt"
+    }
+    cell_styles = next((entry for entry in styles if _local(entry.tag) == "cellXfs"), [])
+    kinds = []
+    for style in cell_styles:
+        number = style.get("numFmtId", "0")
+        if number in custom:
+            kinds.append(_format_kind(custom[number]))
+        else:
+            kinds.append(BUILT_IN_FORMATS.get(int(number), "number") if number.isdecimal() else "number")
+    return tuple(kinds)
+
+
+def _kind(
+    cell: ElementTree.Element, styles: tuple[str, ...], booleans: frozenset[int]
+) -> str | None:
+    """The kind of value a cell holds, or None when it holds none (ADR 0012)."""
+    kind = cell.get("t", "n")
+    if kind == "inlineStr":
+        return "boolean" if _text(cell).strip().upper() in BOOLEAN_TEXT else "string"
+    value = _child(cell, "v")
+    if value is None:
+        return None
+    if kind == "b":
+        return "boolean"
+    if kind == "s":
+        position = (value.text or "").strip()
+        return "boolean" if position.isdecimal() and int(position) in booleans else "string"
+    if kind == "str":
+        return "boolean" if (value.text or "").strip().upper() in BOOLEAN_TEXT else "string"
+    # An error, as `#N/A`, reads as its text.
+    if kind == "e":
+        return "string"
+    style = cell.get("s", "0")
+    return styles[int(style)] if style.isdecimal() and int(style) < len(styles) else "number"
+
+
+def _child(element: ElementTree.Element, name: str) -> ElementTree.Element | None:
+    return next((child for child in element if _local(child.tag) == name), None)
+
+
+def _stored(cell: ElementTree.Element) -> str:
+    value = _child(cell, "v")
+    return (value.text or "") if value is not None else ""
+
+
+def _text(cell: ElementTree.Element) -> str:
+    """An inline string's text, or a cell's stored value."""
+    if cell.get("t") == "inlineStr":
+        string = _child(cell, "is")
+        return _runs(string) if string is not None else ""
+    return _stored(cell)
+
+
+def _shown(cell: ElementTree.Element, strings: dict[int, str]) -> str:
+    """A header cell's text, its shared string's when it has one."""
+    if cell.get("t") == "s":
+        position = _stored(cell).strip()
+        return strings.get(int(position), "") if position.isdecimal() else ""
+    return _text(cell)
+
+
+def _typed(counts: dict[str, int]) -> tuple[str, str, int]:
+    """A column's kind, type and cells not fitting it, from its cells counted by kind (ADR 0012)."""
+    if not counts:
+        return "string", "string", 0
+    most = max(counts.values())
+    leading = [kind for kind, count in counts.items() if count == most]
+    column_type = TYPES.get(leading[0], "string") if len(leading) == 1 else "string"
+    kind = "mixed" if len(counts) > 1 else leading[0]
+    # Text always fits, as every value can be read as text.
+    if column_type == "string":
+        return kind, column_type, 0
+    return kind, column_type, sum(counts.values()) - counts.get(column_type, 0)
+
+
+def sheet_layout(
+    path: Path,
+    sheet: str,
+    chosen_range: str | None = None,
+    has_header: bool | None = None,
+    typed_rows: int = TYPED_ROWS,
+) -> SheetLayout:
+    """A worksheet's range, whether its first row is its header, and each column's name and type, from its
+    XML (ADR 0012). Keeps no cell's value but the header's. Types come from the first `typed_rows` below the
+    header; with none, every column is text and nothing past the header is read. Raise `NotAWorkbook` if
+    there's no such worksheet or it's damaged, and `TooLargeToUnpack` as `list_sheets` does."""
+    with _opened(path) as archive:
+        parts = _parts(archive, sheet)
+        styles = _style_kinds(archive, parts.styles)
+        extent = _dimension(archive, parts.sheet) or _extent(archive, parts.sheet)
+        if chosen_range is None:
+            reference = extent
+        else:
+            # Only where the sheet has cells, as DuckDB reads every row and column a range names (ADR 0012).
+            clipped = _clipped(chosen_range, extent)
+            if clipped is None:
+                return SheetLayout(chosen_range, bool(has_header), parts.date1904, ())
+            reference = _reference(*clipped)
+        left, top, right, bottom = _bounds(reference)
+        header = {
+            column: cell
+            for column, cell in _row(archive, parts.sheet, top)
+            if left <= column <= right
+        }
+        wanted = {
+            int(position)
+            for cell in header.values()
+            if cell.get("t") == "s" and (position := _stored(cell).strip()).isdecimal()
+        }
+        # Typing no rows needs no booleans: then only the header's strings are read (ADR 0012).
+        booleans, header_strings = _shared_strings(archive, parts.strings, wanted, find_booleans=typed_rows > 0)
+        shown = {column: _shown(cell, header_strings) for column, cell in header.items()}
+        # The user's setting, or else every cell of it text, DuckDB's own rule (ADR 0012).
+        found_header = (
+            has_header
+            if has_header is not None
+            else all(
+                column in header
+                and header[column].get("t") in ("s", "str", "inlineStr")
+                and shown[column]
+                for column in range(left, right + 1)
+            )
+        )
+        first_data = top + 1 if found_header else top
+        last_typed = min(bottom, first_data + typed_rows - 1)
+        counts = _counts(archive, parts.sheet, (left, first_data, right, last_typed), styles, booleans)
+    columns = range(left, right + 1)
+    names = names_from_row(
+        tuple(shown.get(column) if found_header else None for column in columns)
+    )
+    return SheetLayout(
+        _reference(left, top, right, bottom),
+        found_header,
+        parts.date1904,
+        tuple(
+            SheetColumn(name, *_typed(counts.get(column, {})))
+            for name, column in zip(names, columns, strict=True)
+        ),
+    )
+
+
+def _dimension(archive: zipfile.ZipFile, part: str) -> str | None:
+    """The sheet's `<dimension>`, which comes before its cells. Reads no further."""
+    with archive.open(part) as stream:
+        for event, element in ElementTree.iterparse(stream, events=("start", "end")):
+            name = _local(element.tag)
+            if event == "end" and name == "dimension":
+                return element.get("ref")
+            if event == "start" and name == "sheetData":
+                return None
+    return None
+
+
+ROW_NUMBER = re.compile(r"[1-9][0-9]{0,6}")
+
+
+def _rows(
+    archive: zipfile.ZipFile, part: str
+) -> Iterator[tuple[int, list[tuple[int, ElementTree.Element]]]]:
+    """Each row of a sheet in order, as its number and its cells by column. A row or cell without `r` is the one
+    after the one before it, as OOXML allows. `<sheetData>` is emptied after each row, so a sheet of any size
+    takes no more memory."""
+    with archive.open(part) as stream:
+        data = None
+        previous = 0
+        for event, element in ElementTree.iterparse(stream, events=("start", "end")):
+            name = _local(element.tag)
+            if event == "start":
+                if name == "sheetData":
+                    data = element
+                continue
+            if name != "row":
+                continue
+            reference = element.get("r")
+            if reference is None:
+                number = previous + 1
+            elif ROW_NUMBER.fullmatch(reference):
+                number = int(reference)
+            else:
+                raise NotAWorkbook
+            previous = number
+            cells, column = [], 0
+            for cell in element:
+                if _local(cell.tag) != "c":
+                    continue
+                at = cell.get("r")
+                column = _position(at)[0] if at is not None else column + 1
+                cells.append((column, cell))
+            yield number, cells
+            if data is not None:
+                data.clear()
+
+
+def _extent(archive: zipfile.ZipFile, part: str) -> str:
+    """The range from the top-left of the sheet's cells to their bottom-right, for a sheet with no
+    `<dimension>`."""
+    left = top = right = bottom = None
+    for number, cells in _rows(archive, part):
+        for column, _ in cells:
+            left = column if left is None else min(left, column)
+            right = column if right is None else max(right, column)
+            top = number if top is None else min(top, number)
+            bottom = number if bottom is None else max(bottom, number)
+    if left is None:
+        return "A1:A1"
+    return _reference(left, top, right, bottom)
+
+
+def _row(archive: zipfile.ZipFile, part: str, wanted: int) -> list[tuple[int, ElementTree.Element]]:
+    """The cells of one row, by column. Reads no further."""
+    for number, cells in _rows(archive, part):
+        if number == wanted:
+            return cells
+        if number > wanted:
+            break
+    return []
+
+
+def _counts(
+    archive: zipfile.ZipFile,
+    part: str,
+    bounds: tuple[int, int, int, int],
+    styles: tuple[str, ...],
+    booleans: frozenset[int],
+) -> dict[int, dict[str, int]]:
+    """Each column's cells within `bounds`, from its top row, counted by kind."""
+    left, top, right, bottom = bounds
+    counts: dict[int, dict[str, int]] = {}
+    for number, cells in _rows(archive, part):
+        if number > bottom:
+            break
+        if number < top:
+            continue
+        for column, cell in cells:
+            kind = _kind(cell, styles, booleans) if left <= column <= right else None
+            if kind is not None:
+                by_kind = counts.setdefault(column, {})
+                by_kind[kind] = by_kind.get(kind, 0) + 1
+    return counts
+
+
+def _bounds(reference: str) -> tuple[int, int, int, int]:
+    """A range's left column, top row, right column and bottom row. One cell, as `A1`, is a range too."""
+    first, _, last = reference.partition(":")
+    left, top = _position(first)
+    right, bottom = _position(last or first)
+    return left, top, right, bottom
+
+
+# Excel's last column, XFD, and its last row.
+LAST_COLUMN = 16_384
+LAST_ROW = 1_048_576
+
+
+def is_range(text: str) -> bool:
+    """A range as the user may enter one: A1 style in upper case, from its top-left cell to its bottom-right,
+    within Excel's last column and row. DuckDB would take `A1:B` and `A1:XFE4` (ADR 0012)."""
+    first, colon, last = text.partition(":")
+    if not colon or CELL_REFERENCE.fullmatch(first) is None or CELL_REFERENCE.fullmatch(last) is None:
+        return False
+    left, top = _position(first)
+    right, bottom = _position(last)
+    return left <= right <= LAST_COLUMN and top <= bottom <= LAST_ROW
+
+
+def _reference(left: int, top: int, right: int, bottom: int) -> str:
+    return f"{_column_letters(left)}{top}:{_column_letters(right)}{bottom}"
+
+
+# Excel's last day, 9999-12-31, as a serial in each date system. 1904's count starts 1,462 days later.
+LAST_SERIAL = 2_958_465
+LAST_SERIAL_1904 = LAST_SERIAL - 1_462
+# The page's columns, by position, so no name from the sheet is written into SQL.
+SHEET_ROWS = (
+    "SELECT {shown} FROM read_xlsx("
+    "?, sheet = ?, range = ?, header = false, all_varchar = true, stop_at_empty = false"
+    ") AS cells({columns}) WHERE {not_empty} LIMIT ? OFFSET ?"
+)
+
+
+class SheetUnreadable(Exception):
+    """A sheet's page can't be read. The message is written for the user and holds no cell or path."""
+
+
+def _as_date(cell: str, date1904: bool) -> str:
+    """A date's ISO text from the serial Excel stores. A serial out of Excel's dates stays as written, as the cast
+    would fail the whole read (ADR 0012)."""
+    serial = f"TRY_CAST({cell} AS DOUBLE)"
+    day = f"CAST(floor({serial}) AS INTEGER)"
+    if date1904:
+        return (
+            f"CASE WHEN {serial} >= 0 AND {serial} < {LAST_SERIAL_1904 + 1}"
+            f" THEN CAST(DATE '1904-01-01' + {day} AS VARCHAR) ELSE {cell} END"
+        )
+    # Excel counts 1900-02-29, serial 60, which never was, so the days before it start a day later.
+    return (
+        f"CASE WHEN {serial} >= 61 AND {serial} < {LAST_SERIAL + 1}"
+        f" THEN CAST(DATE '1899-12-30' + {day} AS VARCHAR)"
+        f" WHEN {serial} >= 1 AND {serial} < 60 THEN CAST(DATE '1899-12-31' + {day} AS VARCHAR)"
+        f" ELSE {cell} END"
+    )
+
+
+def _as_timestamp(cell: str, date1904: bool) -> str:
+    """A date and time's text from its serial, to the millisecond, as `_as_date` reads the day."""
+    serial = f"TRY_CAST({cell} AS DOUBLE)"
+    since = f"to_microseconds(CAST(round({serial} * 86400000) AS BIGINT) * 1000)"
+    if date1904:
+        return (
+            f"CASE WHEN {serial} >= 0 AND {serial} < {LAST_SERIAL_1904 + 1}"
+            f" THEN CAST(TIMESTAMP '1904-01-01' + {since} AS VARCHAR) ELSE {cell} END"
+        )
+    return (
+        f"CASE WHEN {serial} >= 61 AND {serial} < {LAST_SERIAL + 1}"
+        f" THEN CAST(TIMESTAMP '1899-12-30' + {since} AS VARCHAR)"
+        f" WHEN {serial} >= 1 AND {serial} < 60 THEN CAST(TIMESTAMP '1899-12-31' + {since} AS VARCHAR)"
+        f" ELSE {cell} END"
+    )
+
+
+def _as_time(cell: str) -> str:
+    """A time of day's text from the fraction of its serial, to the millisecond."""
+    serial = f"TRY_CAST({cell} AS DOUBLE)"
+    # The last millisecond of the day at most, as a fraction that rounds up to a whole day is no time of day.
+    milliseconds = f"least(CAST(round(({serial} - floor({serial})) * 86400000) AS BIGINT), 86399999)"
+    return (
+        f"CASE WHEN {serial} >= 0 AND {serial} < {LAST_SERIAL + 1}"
+        f" THEN CAST(TIME '00:00:00' + to_microseconds({milliseconds} * 1000) AS VARCHAR)"
+        f" ELSE {cell} END"
+    )
+
+
+def _converted(cell: str, column_type: str, date1904: bool) -> str:
+    """A cell as text, converted from what Excel stores by its column's type (ADR 0012)."""
+    if column_type == "date":
+        return _as_date(cell, date1904)
+    if column_type == "timestamp":
+        return _as_timestamp(cell, date1904)
+    if column_type == "time":
+        return _as_time(cell)
+    if column_type == "boolean":
+        return f"CASE {cell} WHEN '1' THEN 'true' WHEN '0' THEN 'false' ELSE {cell} END"
+    return cell
+
+
+def _clipped(chosen: str, extent: str) -> tuple[int, int, int, int] | None:
+    """Where a range and the sheet's cells overlap, or None where they don't."""
+    left, top, right, bottom = _bounds(chosen)
+    extent_left, extent_top, extent_right, extent_bottom = _bounds(extent)
+    clipped = (
+        max(left, extent_left),
+        max(top, extent_top),
+        min(right, extent_right),
+        min(bottom, extent_bottom),
+    )
+    return clipped if clipped[0] <= clipped[2] and clipped[1] <= clipped[3] else None
+
+
+def read_sheet_page(
+    path: Path,
+    sheet: str,
+    layout: SheetLayout,
+    offset: int,
+    limit: int,
+    temp_directory: Path,
+    memory_limit: str,
+) -> CsvPage:
+    """One page of a sheet's rows below its header, as text, in the layout's range, which `sheet_layout` clipped to
+    the sheet's cells. A row with every cell empty isn't one. Nothing is kept once this returns (AC-10). Raise
+    `NotAWorkbook` and `TooLargeToUnpack` as `sheet_layout` does, and `SheetUnreadable` with the user's
+    message."""
+    names = [column.name for column in layout.columns]
+    # Checked again, as the file may have changed since its layout was read.
+    with _opened(path) as archive:
+        _parts(archive, sheet)
+    left, top, right, bottom = _bounds(layout.range)
+    first_data = top + 1 if layout.has_header else top
+    if not names or first_data > bottom:
+        return CsvPage(names, [], 0)
+    cells = [f"c{n}" for n in range(len(names))]
+    shown = ", ".join(
+        f"left({_converted(cell, column.column_type, layout.date1904)}, {MAX_CELL_CHARACTERS + 1})"
+        for cell, column in zip(cells, layout.columns, strict=True)
+    )
+    with duckdb_connection(temp_directory) as connection:
+        connection.execute(f"SET memory_limit = '{memory_limit}'")
+        load_excel(connection)
+        try:
+            rows = connection.execute(
+                SHEET_ROWS.format(
+                    shown=shown,
+                    columns=", ".join(cells),
+                    not_empty=" OR ".join(f"{cell} IS NOT NULL" for cell in cells),
+                ),
+                [
+                    literal_path(path),
+                    sheet,
+                    _reference(left, first_data, right, bottom),
+                    limit,
+                    offset,
+                ],
+            ).fetchall()
+        except duckdb.OutOfMemoryException:
+            raise SheetUnreadable(PAGE_OUT_OF_MEMORY) from None
+        except duckdb.Error:
+            # Changed or damaged since its layout was read. DuckDB's message names the path.
+            raise NotAWorkbook from None
+    return CsvPage(names, rows, 0)
 
 
 def extension_file(platform: str) -> Path | None:

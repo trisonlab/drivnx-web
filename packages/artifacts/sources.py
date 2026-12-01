@@ -65,12 +65,17 @@ class StoredParquetSource:
 
 @dataclass(frozen=True)
 class StoredSheet:
-    """A worksheet of a workbook, as its current dataset. Only its name, never a cell."""
+    """A worksheet of a workbook, as its current dataset. Its name and its columns' names, never a cell."""
 
     id: str
     name: str
     hidden: bool
     chosen: bool
+    # The user's corrections; None where DrivnX finds the range or the header itself (ADR 0012).
+    range: str | None = None
+    has_header: bool | None = None
+    # Its columns, once it's chosen; none before, or if they couldn't be worked out then (ADR 0012, decision 7).
+    fields: tuple[StoredField, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -131,7 +136,7 @@ def _sheets(connection: Connection, source_id: str) -> tuple[StoredSheet, ...]:
     rows = connection.execute(
         text(
             """
-            SELECT id, object_name, hidden, chosen FROM dataset
+            SELECT id, object_name, hidden, chosen, sheet_range, sheet_has_header FROM dataset
             WHERE source_id = :source_id AND object_kind = 'sheet' AND replaced_at IS NULL
             ORDER BY sheet_position
             """
@@ -139,8 +144,16 @@ def _sheets(connection: Connection, source_id: str) -> tuple[StoredSheet, ...]:
         {"source_id": source_id},
     )
     return tuple(
-        StoredSheet(row.id, row.object_name, bool(row.hidden), bool(row.chosen))
-        for row in rows
+        StoredSheet(
+            row.id,
+            row.object_name,
+            bool(row.hidden),
+            bool(row.chosen),
+            range=row.sheet_range,
+            has_header=None if row.sheet_has_header is None else bool(row.sheet_has_header),
+            fields=_dataset_fields(connection, row.id),
+        )
+        for row in rows.all()
     )
 
 
@@ -351,27 +364,7 @@ def _insert_dataset(
         ),
         {"id": dataset_id, "source_id": source.id, "name": source.path.name},
     )
-    connection.execute(
-        text(
-            """
-            INSERT INTO field
-                (id, dataset_id, position, name, physical_type, normalised_type)
-            VALUES
-                (:id, :dataset_id, :position, :name, :physical_type, :normalised_type)
-            """
-        ),
-        [
-            {
-                "id": uuid.uuid4().hex,
-                "dataset_id": dataset_id,
-                "position": position,
-                "name": field.name,
-                "physical_type": field.physical_type,
-                "normalised_type": field.normalised_type,
-            }
-            for position, field in enumerate(source.fields)
-        ],
-    )
+    _insert_fields(connection, dataset_id, source.fields)
 
 
 def add_csv_source(engine: Engine, source: StoredSource) -> bool:
@@ -435,7 +428,8 @@ def add_parquet_source(engine: Engine, source: StoredParquetSource) -> bool:
 
 
 def add_xlsx_source(engine: Engine, source: StoredXlsxSource) -> bool:
-    """Save a workbook with a dataset for each sheet. False if the path is already connected."""
+    """Save a workbook with a dataset for each sheet, and the columns of each sheet that has them. False if the path
+    is already connected."""
     with write_transaction(engine) as connection:
         added = connection.execute(
             text(
@@ -476,6 +470,8 @@ def add_xlsx_source(engine: Engine, source: StoredXlsxSource) -> bool:
                 for position, sheet in enumerate(source.sheets)
             ],
         )
+        for sheet in source.sheets:
+            _insert_fields(connection, sheet.id, sheet.fields)
     return True
 
 
@@ -998,3 +994,152 @@ def save_corrected_settings(engine: Engine, source: StoredSource) -> None:
         _insert_dataset(connection, source)
     if _names(current) != _names(source):
         empty_the_wal(engine)
+
+
+def _insert_fields(
+    connection: Connection, dataset_id: str, fields: tuple[StoredField, ...]
+) -> None:
+    if not fields:
+        return
+    connection.execute(
+        text(
+            """
+            INSERT INTO field
+                (id, dataset_id, position, name, physical_type, normalised_type)
+            VALUES
+                (:id, :dataset_id, :position, :name, :physical_type, :normalised_type)
+            """
+        ),
+        [
+            {
+                "id": uuid.uuid4().hex,
+                "dataset_id": dataset_id,
+                "position": position,
+                "name": field.name,
+                "physical_type": field.physical_type,
+                "normalised_type": field.normalised_type,
+            }
+            for position, field in enumerate(fields)
+        ],
+    )
+
+
+def _dataset_fields(connection: Connection, dataset_id: str) -> tuple[StoredField, ...]:
+    rows = connection.execute(
+        text(
+            """
+            SELECT name, physical_type, normalised_type FROM field
+            WHERE dataset_id = :dataset_id ORDER BY position
+            """
+        ),
+        {"dataset_id": dataset_id},
+    )
+    return tuple(StoredField(*row) for row in rows)
+
+
+class NoSuchSheet(Exception):
+    """No current sheet of this source has this id."""
+
+
+def _current_sheet(connection: Connection, source_id: str, sheet_id: str):
+    """The sheet's current dataset, or `NoSuchSheet`."""
+    found = connection.execute(
+        text(
+            """
+            SELECT id, name, object_name, sheet_position, hidden, chosen, sheet_range,
+                   sheet_has_header
+            FROM dataset
+            WHERE id = :id AND source_id = :source_id AND object_kind = 'sheet'
+                AND replaced_at IS NULL
+            """
+        ),
+        {"id": sheet_id, "source_id": source_id},
+    ).first()
+    if found is None:
+        raise NoSuchSheet
+    return found
+
+
+def save_sheet_columns(
+    engine: Engine, source_id: str, sheet_id: str, fields: tuple[StoredField, ...]
+) -> None:
+    """Keep a sheet's columns as it's chosen (ADR 0012, decision 7). A sheet that has them keeps its own, as
+    another request may have saved them first. Raise `NoSuchSheet` unless it's a current sheet of the source."""
+    with write_transaction(engine) as connection:
+        _current_sheet(connection, source_id, sheet_id)
+        if not _dataset_fields(connection, sheet_id):
+            _insert_fields(connection, sheet_id, fields)
+
+
+def save_sheet_settings(
+    engine: Engine,
+    source_id: str,
+    sheet_id: str,
+    sheet_range: str | None,
+    has_header: bool | None,
+    fields: tuple[StoredField, ...],
+) -> str:
+    """Save a sheet's range and header, and the columns they give, on a new dataset for the sheet, and return its
+    id. Earlier datasets stay, so what a run measured still points at what it read (ADR 0002). Raise
+    `RunInProgress` while any profile runs (DRIVN-60 AC-27), and `NoSuchSheet` unless it's a current sheet of the
+    source."""
+    with write_transaction(engine) as connection:
+        # Under the write lock, so a run can't start between this check and the save.
+        if connection.execute(
+            text("SELECT 1 FROM profile_run WHERE status = 'running' LIMIT 1")
+        ).first():
+            raise RunInProgress
+        current = _current_sheet(connection, source_id, sheet_id)
+        saved_header = None if current.sheet_has_header is None else bool(current.sheet_has_header)
+        saved_fields = _dataset_fields(connection, sheet_id)
+        if (current.sheet_range, saved_header, saved_fields) == (sheet_range, has_header, fields):
+            return sheet_id
+        renamed = [field.name for field in saved_fields] != [field.name for field in fields]
+        connection.execute(
+            text("UPDATE dataset SET replaced_at = :now WHERE id = :id"),
+            {"id": sheet_id, "now": now()},
+        )
+        new_id = uuid.uuid4().hex
+        connection.execute(
+            text(
+                """
+                INSERT INTO dataset
+                    (id, source_id, name, object_name, object_kind, sheet_position, hidden,
+                     chosen, sheet_range, sheet_has_header)
+                VALUES
+                    (:id, :source_id, :name, :object_name, 'sheet', :position, :hidden,
+                     :chosen, :sheet_range, :has_header)
+                """
+            ),
+            {
+                "id": new_id,
+                "source_id": source_id,
+                "name": current.name,
+                "object_name": current.object_name,
+                "position": current.sheet_position,
+                "hidden": current.hidden,
+                "chosen": current.chosen,
+                "sheet_range": sheet_range,
+                "has_header": None if has_header is None else int(has_header),
+            },
+        )
+        _insert_fields(connection, new_id, fields)
+        if renamed:
+            # A header read from the wrong row is a row of data, which may hold personal data (ADR 0004). Field ids
+            # stay, so evidence still points here.
+            connection.execute(
+                text(
+                    """
+                    UPDATE field SET name = 'column' || position
+                    WHERE dataset_id IN (
+                        SELECT id FROM dataset
+                        WHERE source_id = :source_id AND object_kind = 'sheet'
+                            AND object_name = :sheet AND replaced_at IS NOT NULL
+                    )
+                    """
+                ),
+                {"source_id": source_id, "sheet": current.object_name},
+            )
+    if renamed:
+        empty_the_wal(engine)
+    return new_id

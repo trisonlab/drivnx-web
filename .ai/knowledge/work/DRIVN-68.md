@@ -31,5 +31,10 @@ Integration tests: one run over two sheets, fast and full, with their row counts
 ## Notes
 Blocked by DRIVN-64 too, as a workbook's run reuses the Parquet ticket's file-run changes (the changed-file message, values on request for a file read another way).
 
+A sheet's not-fitting count is the one DRIVN-67's walk counts by cell kind (ADR 0012, decision 3), not one the
+profiler recounts from the text. The text recount would let a plain number in a date column fit, as it's converted to
+a date. A full profile needs the walk over every row it reads. Over a whole 2.36 GB sheet it took 468 s on a loaded
+machine, so re-measure it before deciding what a full profile counts.
+
 ## Blocked by
 DRIVN-67, DRIVN-64.

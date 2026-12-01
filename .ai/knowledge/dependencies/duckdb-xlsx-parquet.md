@@ -1,7 +1,7 @@
 ---
 title: How DuckDB 2.0.0 reads XLSX (excel extension, bundled since DRIVN-65) and Parquet (built in)
 status: INFERRED
-updated: '2026-11-30'
+updated: '2026-12-01'
 evidence:
 - path: pyproject.toml
   sha256: c71c2ef5b8bce6cf8543d68821b1d79e42f9a92890f05e8787616ccd33f52612
@@ -10,19 +10,19 @@ evidence:
 - path: hatch_extensions.py
   sha256: cc234853bf038b133d5a0ce2b16141414de002b705404896bc28be4f8ae94051
 - path: packages/connectors/excel.py
-  sha256: 9be3211c2b6782e5dca151e80c7bae027a1b734dc617f8e362814ead4ad17a95
+  sha256: bfe93f826e59f4b9304f220da4f6a1bc8f710a8fd87dfe7fcb118d496b6412d4
 - path: tests/integration/test_excel_extension.py
   sha256: 33c51fa8cd1f3ff49fc8df450a99e970134fc8851c236b3c08a798631f6b3cd9
 - path: docs/adr/0006-postgres-extension-in-the-wheel.md
   sha256: 6f72f5f21626051f0b340e00ab1a1b9596f1dca722bd181028b6f68a8e20f915
 - path: packages/connectors/csv_files.py
-  sha256: 085f4ed82bf8e147ad4b653ee8de548b3c939e6aa50734827a79ebfe47e30dad
+  sha256: 03759a088e89787b140d1e076401ccd03d75be94eac82ea5df2188006c6f9150
 - path: packages/connectors/parquet_files.py
   sha256: 9722dfa438ff41e74b061172926806c585924d71656990a818bf5e1500e5261c
 - path: apps/local-api/local_api/sources_api.py
-  sha256: c31feeb22a777d27241d0cd7a894e29c4b5bdf9b09520c57cdcfd0e10d9b14b8
+  sha256: df4ca9762ead8f496019ba21f5a3e11e01c2ed1d2443da96fa7ad8dc58ab61bf
 - path: tests/integration/test_parquet_sources.py
-  sha256: ecdced733568f06b359e325b443dfc043b882c00eaab84c8f54f597da60a6b84
+  sha256: fd808c9c8f1143e4633de0aa05d5a740a60f9b6956df11040aa289f760ec5dbd
 - path: tests/integration/test_parquet_preview_api.py
   sha256: 18a2af9220fad7044c5f572ab9fea0f193bca6cd228c45b743f085e78f563749
 - path: tests/integration/test_parquet_profile.py
@@ -38,9 +38,19 @@ evidence:
 - path: apps/local-api/local_api/profile_jobs.py
   sha256: a6468cb270bf14e08421500ddf7a8471627fd68ed8eeb4af00d37c0e760d2038
 - path: tests/integration/test_xlsx_sources.py
-  sha256: a528b93dfc41a9b04e232faa3be7e99b3cfd98c03ded7ebc17333ef57d405ae3
+  sha256: e0fbe23d838b4124dcfc0e7d9c1530b419fc46a95a6988905323f247a2d6b255
 - path: packages/artifacts/migrations/versions/0011_workbook_sheets.py
   sha256: b9364b41702a9826b2e1d6034fb5a20c303a3b08c76df79cb98fe61b19e61bfa
+- path: packages/artifacts/migrations/versions/0012_sheet_settings.py
+  sha256: 2f940059e04d6d38f67688091713e6bf0b96405967dc6295cdc997eb213d8e9c
+- path: docs/adr/0012-how-a-sheet-is-typed.md
+  sha256: 2cbe54e21261fd569ac838d30b7ed173f77cec2c23b12425803384c36cab50e2
+- path: tests/integration/test_xlsx_sheets_api.py
+  sha256: 85026ae3ac62f039b796abc7f2d93401c35185480d227250609b93d1df14cd42
+- path: tests/integration/test_xlsx_reading.py
+  sha256: 16b995c7a67edfea2462d3967883489d6df6f08a437f91c37f856ff6f17e222c
+- path: tests/measure_large_xlsx.py
+  sha256: ea287451dc5c52ffca38cdea8e315bd0fd86c8837df580201dfa1cb9eb2a95e2
 sources:
 - https://duckdb.org/docs/2.0/core_extensions/excel.html (retrieved 2026-11-14)
 - https://duckdb.org/docs/2.0/guides/file_formats/excel_import.html (retrieved 2026-11-14)
@@ -219,9 +229,11 @@ What this shows:
 
 ## What DrivnX does with XLSX since DRIVN-66 [code and tests]
 
-Connecting a workbook (`sources_api.connect_source`, then `_connect_xlsx`) lists its sheets and saves them. It reads
-no cell, and DuckDB's `read_xlsx` isn't called yet: reading a sheet is DRIVN-67's. The extension is only loaded, so a
-platform with none bundled, or a damaged one, is refused at connect (DRIVN-65).
+Connecting a workbook (`sources_api.connect_source`, then `_connect_xlsx`) lists its sheets and saves them. Since
+DRIVN-67 it also walks its first chosen sheet and saves that sheet's columns (ADR 0012, decision 7; see "Keeping a
+sheet's columns when it's chosen" below). DuckDB's `read_xlsx` isn't called at connect: it reads only a sheet's pages.
+The extension is only loaded then, so a platform with none bundled, or a damaged one, is refused at connect
+(DRIVN-65).
 
 - **Detection is by content, not by suffix (AC-29).** A file starting with the ZIP magic `PK\x03\x04` is a workbook
   (`excel.is_workbook`), and the source's `kind` is `xlsx`, whatever its name. `orders.csv` holding a workbook is read
@@ -255,11 +267,181 @@ platform with none bundled, or a damaged one, is refused at connect (DRIVN-65).
 - **Storage:** migration `0011_workbook_sheets` rebuilds `dataset`, so a sheet is a dataset with its position and
   hidden flag, as a database's objects are (DRIVN-45). The first visible sheet starts chosen, or the first sheet if all
   are hidden. `PUT /api/sources/{id}/sheets` saves the choice. The downgrade refuses a workspace that holds a
-  workbook's sheets: "This workspace has a workbook's sheets, so it stays at 0011."
+  workbook's sheets: "This workspace has a workbook's sheets, so it stays at 0011." Migration `0012_sheet_settings`
+  (DRIVN-67) adds `sheet_range` and `sheet_has_header`, NULL until the user corrects them. Its downgrade refuses a
+  workspace with a correction: "This workspace has a sheet's corrected range or header, so it stays at 0012."
 - **Profiling a workbook is refused** with 409, "Profiling a workbook isn't available yet.", until DRIVN-68
   (`profile_runs_api.py`). The source-level preview and file-settings routes refuse it too.
 - **Not verified:** a real `.xls` or a real password-protected `.xlsx` (no tool here writes them); macOS and Windows
   beyond CI, which passed on all three for PR #56.
+
+## Typing a sheet: the DRIVN-67 spike [run 2026-11-30]
+
+Run on 2026-11-30 for DRIVN-67's plan (ADR 0012), on `linux_amd64` with DuckDB 2.0.0 and `excel` `81bb84b115`. The
+workbooks were written by hand with `zipfile`, as above. The scripts, including a prototype of the walk, were session
+scratch files and aren't kept. The walk is DrivnX's own pass over a sheet's XML with `ElementTree.iterparse`: it
+counts each column's cells by kind and keeps no cell's text.
+
+- **`read_xlsx` takes its path and options as prepared parameters,** by position (`?`) or by name (`$range`). With
+  `header = false`, the columns are named by letter (`A`, `B`). Empty cells, and empty rows inside the range, come
+  back as NULL.
+- **A range past the sheet's cells is read in full:**
+  - `A1:B1048576` over 4 rows gave 1,048,576 rows, all NULL past row 4, in 0.03 s.
+  - `A1:XFD4` gave 16,384 columns in 2.50 s.
+  - `A1:XFD1048576` took 189.65 s.
+
+  So DrivnX reads the user's range clipped to the sheet's extent.
+- **DuckDB's range check is loose.** It refuses `B3:A1`, `A1`, `a1:b4`, ` A1:B4` and `A0:B4` with `Binder Error:
+  Invalid range`. It reads `A1:B` (rows to the end), and `A1:XFE4`, a column past Excel's last (`XFD`). DrivnX checks
+  a range itself, before DuckDB sees it.
+- **DuckDB types some number formats differently from how Excel shows them.** A cell holding 45292.75, typed by the
+  extension:
+  - **Same as Excel:** 14, 15 and 17 → DATE; 18, 20 and 21 → TIME; 22 → TIMESTAMP; custom `dd/mm/yyyy` and
+    `[$-409]mmmm d, yyyy` → DATE; `yyyy-mm-dd hh:mm` → TIMESTAMP; `hh:mm:ss` → TIME.
+  - **Shown as dates or times in Excel, DOUBLE to DuckDB:** the East Asian built-in dates 27–36 and 50–58, the
+    times 45–47, and `mmm`.
+  - **An elapsed time, `[h]:mm`, is TIME to DuckDB,** although it can run past 24 hours; `[mm]:ss` is DOUBLE.
+  - **DOUBLE in both:** 0, 2, 49 and `@`; `"Day "0`, `[Red]0.00`, `0.00\d` and `General`.
+
+  The walk's classifier follows Excel: dates for 14–17, 27–36 and 50–58; times for 18–21 and 45–47; timestamps for
+  22. A custom code is read after removing quoted text, escapes and bracketed parts: `y` or `d` is a date, `h` or `s`
+  a time, both a timestamp, and `m` alone a date. An elapsed `[h]`, `[m]` or `[s]` is a number.
+- **The walk gives AC-04's types:**
+  - 10, 12.5, `n/a`, 7 → `mixed`, typed `number`, 1 not fitting.
+  - Three dates and a plain number → `mixed`, typed `date`, 1 not fitting.
+  - Shared strings `TRUE`, `false` and `True ` → `boolean`.
+  - An empty first cell, then dates → `date`.
+- **Dates are converted from the stored serial in SQL,** as `all_varchar` gives the serial:
+  - 46348 in a 1900 workbook and 44886 in a 1904 one both read 2026-11-22. Serial 0 in a 1904 workbook is 1904-01-01.
+  - In the 1900 system, 61 is 1900-03-01, and 1 is 1900-01-01, counting from 1899-12-31 below 60, as Excel does. 60,
+    Excel's 1900-02-29, which never was, stays as text.
+  - Timestamps and times round to the millisecond: 45292.75 is `2024-01-01 18:00:00` and `18:00:00`, and 0.999999 is
+    `23:59:59.914`.
+  - A serial out of DATE's range, such as `1e300`, fails the cast with `ConversionException`. So the conversion has to
+    leave a serial outside Excel's dates (0 to 2,958,465) as text.
+- **The walk's memory stays flat,** measured in fresh processes with peak RSS:
+  - **Shared strings:** looking only for `TRUE`/`FALSE` over the 555 MB, 546,260-unique-string bomb (2.6 MB file)
+    took 3.88–4.46 s at 14 MiB.
+  - **The first 100,000 rows** of a 2.36 GB, 21.7-million-row sheet took 1.51 s at 14 MiB.
+  - **The whole of that sheet** took 468 s at 14 MiB, but a virtual machine started during that run, taking 3.5 cores
+    and the load average from 3 to 14.8. So the 468 s is high: re-measure it before relying on it.
+  - **Why it stays flat:** clearing each row isn't enough on its own, as cleared rows stay in their parent. The walk
+    empties `<sheetData>` after each row and `<sst>` after each string.
+- **Not tried in the spike:** cells and rows without the `r` attribute, which OOXML allows, and a sheet without
+  `<dimension>`. DRIVN-67's tests read both (`test_xlsx_reading.py`).
+
+## Reading a sheet through the API: DRIVN-67 [measured 2026-12-01]
+
+Run with `tests/measure_large_xlsx.py` on `linux_amd64`, 8 cores, on the NVMe disk, each workbook dropped from the
+page cache before each step. The load average was 1.5–1.9 throughout, with a virtual machine the user runs taking
+about 28% of a core. Each step ran in a fresh process through the real API on a real workspace. Memory is that
+process's peak RSS; signing in and listing sources alone peaks at 101 MiB. There were two runs, one before the change
+below and one after. A range covers both; the strings workbook's later steps are from the run after.
+
+**These runs are from before ADR 0012's decision 7** (up to commit `6db4f00`), when a sheet's first details walked it
+and saved its columns, and connecting read no cell. Since decision 7 the walk runs at connect and choose instead, and a
+GET saves nothing: the run after it is in the next section. The rows marked "before decision 7" no longer describe
+the code.
+
+| Workbook | File | Unpacks to | Step | Time | Peak RSS |
+|---|---|---|---|---|---|
+| 250,000 rows × 6 columns, as in the table above | 9.2 MB | 56 MB | connect (before decision 7: no walk) | 0.08 s | 131 MiB |
+| | | | details, first (before decision 7: walk of 100,000 rows, columns saved) | 3.18–3.85 s | 102 MiB |
+| | | | details, again (header only) | 0.02 s | 102 MiB |
+| | | | first page | 0.09–0.13 s | 137 MiB |
+| | | | page at row 200,000 | 0.79–0.84 s | 137 MiB |
+| 1,048,575 rows × 5 columns (number, name, date, amount, boolean), Excel's most | 32.9 MB | 201 MB | details, first (before decision 7) | 2.77–3.34 s | 102 MiB |
+| | | | details, again | 0.02 s | 102 MiB |
+| | | | first page | 0.09 s | 137 MiB |
+| | | | page at row 1,000,000 | 3.17–3.53 s | 137 MiB |
+| 546,260 unique 1,000-character shared strings, each used (88×, within AC-06's limits) | 7.1 MB | 587 MB | details, first (before decision 7) | 4.97–5.20 s | 102 MiB |
+| | | | details, again | 0.015 s | 102 MiB |
+| | | | first page | 3.42 s | 694 MiB |
+| | | | page at row 500,000 | 3.81 s | 694 MiB |
+| Sheet bomb, identical rows of 3 numbers | 7.4 MB | 2.54 GB | connect: refused with AC-06's 2 GB message | 0.06–0.07 s | 131 MiB |
+
+What this showed before decision 7, against DRIVN-60's starting targets (the CSV's: metadata within 5 s, the first
+page within 2 s):
+- **A sheet's first opening was within 5 s** on these sheets. The walk costs about 5–6 µs a cell, so 3.2–3.8 s for
+  600,000 cells. [inferred] A sheet of 15 or more columns would take over 5 s the first time; DRIVN-60's target sheet
+  has 5.
+- **Later openings and first pages take a tenth of a second,** as the columns are kept and only the header is read
+  (ADR 0012).
+- **A deep page costs DuckDB's reading up to it:** 0.8 s at row 200,000 and 3.2–3.5 s at row 1,000,000. DRIVN-8 lets
+  later pages be slower.
+- **A table of large distinct shared strings is over the 2 s first-page target:** DuckDB parses the whole table before
+  its first row, 3.4 s for 555 MB, holding the strings (694 MiB, under `PROFILE_MEMORY_LIMIT`). It's an adversarial
+  workbook, which DrivnX can't make faster while `read_xlsx` reads the values (ADR 0012).
+- **The walk's memory is flat at 102 MiB of the process,** whatever the sheet.
+- **The change this measuring found:** the header-only walk still read the whole shared-strings table for TRUE and
+  FALSE, which it no longer needs: 4.27 s for every later opening of the strings workbook, and 8.17 s for its first
+  page. It now stops at the header's last string (`excel._shared_strings`, `find_booleans`), which gave the 0.015 s
+  and 3.42 s above.
+- **Not measured:** the full walk a full profile's count needs (DRIVN-68), and macOS and Windows.
+
+## Keeping a sheet's columns when it's chosen: ADR 0012 decision 7 [code and tests; measured 2026-12-01]
+
+DRIVN-67's verification found that the sheet GETs saved a sheet's columns the first time they read it, which broke
+DRIVN-8/AC-13 (no GET or HEAD under `/api` changes workspace data). ADR 0012's decision 7 moved the save to the
+requests that already write (commit `1492712`):
+- **Connecting** (`sources_api._connect_xlsx`) walks the first chosen sheet's first 100,000 rows (`_chosen_columns`,
+  `excel.sheet_layout`, `TYPED_ROWS`) before the write, and `sources.add_xlsx_source` saves the source and those
+  columns in one transaction.
+- **Choosing sheets** (`PUT /api/sources/{id}/sheets`, `choose_sheets`) saves the choice, then walks each chosen sheet
+  with no kept columns, outside the write lock, and keeps them with `sources.save_sheet_columns`. Columns saved first
+  stay. A sheet whose settings were saved meanwhile has a new id, so the `NoSuchSheet` is suppressed and its corrected
+  columns stay.
+- **Correcting a range or header** (`PUT …/sheets/{id}/settings`) saves the columns it gives, as before.
+- **`GET …/sheets/{id}` and `GET …/sheets/{id}/rows` only read** (`_layout`). With kept columns, only the header is
+  read (`typed_rows=0`). With none kept, because the walk failed at choose or the sheet was chosen before decision 7,
+  the sheet is walked on every read and nothing is saved.
+- **A failed walk refuses nothing:** the connection or choice is saved, the sheet has no columns, and its details give
+  the error with 409, as before.
+- **Tests:**
+  - `test_xlsx_sheets_api.py`: `test_a_sheets_columns_are_kept_when_its_workbook_is_connected_and_used_after`,
+    `test_choosing_a_sheet_keeps_its_columns_and_keeps_a_chosen_sheets_own`,
+    `test_a_sheet_corrected_while_it_is_chosen_keeps_its_corrected_columns`, the two `…cant_be_walked…` tests and
+    `test_a_sheet_with_no_kept_columns_is_read_and_nothing_is_saved`.
+  - `test_session.py::test_get_and_head_routes_change_no_workspace_data`, which now reads both sheet routes.
+  - Run against `6db4f00`'s `sources_api.py` and `sources.py`, 5 of these tests failed. The two failed-walk tests
+    passed there by construction, because nothing walked at connect or choose then.
+
+Measured on `1492712` on the same machine and disk, at load 1.6–2.0, with the virtual machine at about 16% of a core.
+Connect, details and pages come from `tests/measure_large_xlsx.py`; its first run on that commit is shown, plus the
+connects in the choose runs. Choose was measured by a one-off script on the same workbooks, not kept: it connected,
+deleted the sheet's kept columns, and chose the sheet again in a fresh process, so the walk ran. Each workbook has one
+sheet, so this is choosing one sheet. Signing in and listing sources alone peaks at 108 MiB.
+
+| Workbook | Step | Time | Peak RSS |
+|---|---|---|---|
+| 250,000 rows × 6 columns | connect (walk of 100,000 rows, columns saved) | 3.31–3.43 s | 153–157 MiB |
+| | choose, with no kept columns (walk, columns saved) | 3.36–3.38 s | 108–109 MiB |
+| | details (header only) | 0.019 s | 109 MiB |
+| | first page | 0.10 s | 166 MiB |
+| | page at row 200,000 | 0.74 s | 170 MiB |
+| 1,048,575 rows × 5 columns | connect | 2.71–3.22 s | 157–161 MiB |
+| | choose, with no kept columns | 3.00–3.35 s | 108–109 MiB |
+| | details | 0.016 s | 109 MiB |
+| | first page | 0.08 s | 160 MiB |
+| | page at row 1,000,000 | 3.17 s | 170 MiB |
+| 555 MB of unique shared strings | connect | 4.80–5.87 s | 155–159 MiB |
+| | choose, with no kept columns | 5.16–5.73 s | 109 MiB |
+| | details | 0.018 s | 109 MiB |
+| | first page | 3.25 s | 724 MiB |
+| | page at row 500,000 | 3.59 s | 729 MiB |
+| Sheet bomb | connect: refused with AC-06's 2 GB message, before any walk | 0.066 s | 155 MiB |
+
+What this shows:
+- **The walk's wait moved and didn't grow:** connecting now takes what a sheet's first details took (2.7–3.4 s on the
+  typed sheets), and details take 0.02 s every time. The user waits about as long between connecting and seeing a
+  sheet's columns.
+- **Connecting a workbook with a large shared-strings table passes 5 s,** DRIVN-60's CSV metadata target: 4.8–5.9 s
+  for 555 MB. DRIVN-60 has no criterion for connecting a workbook, so no criterion fails. ADR 0012 records the figures.
+  [inferred] A sheet of 15 or more columns would pass 5 s too.
+- **Choosing a sheet costs one walk,** as connecting does. [inferred, not measured] Choosing several large sheets at
+  once walks each in turn, so the request takes their sum.
+- **Not measured:** choosing several sheets at once, the full walk a full profile needs (DRIVN-68), and macOS and
+  Windows.
 
 ## Parquet through `read_parquet` [measured unless marked]
 
@@ -341,25 +523,23 @@ Connecting a Parquet file (`sources_api.connect_source`) relies on the facts abo
 
 ## Open
 
-- **For DRIVN-60, before DRIVN-67 reads a sheet** (found 2026-11-28; the spec is unchanged, and DRIVN-66 read no
-  cell, so all of these are still open):
-  - AC-04's majority rule counts each column's cells by kind, but `read_xlsx` can't say what kind of cell a value
-    came from: a typed read converts every cell that casts (a number into a date, 0 or `yes` into a boolean), and
-    `all_varchar` gives a date cell and a number the same text. Which cells count as not fitting, and how DrivnX
-    learns a cell's kind, needs deciding.
-  - Whether a column of *string* cells `TRUE`/`FALSE` is a boolean column (AC-04), as a CSV's would be, since the
-    extension types only boolean cells as BOOLEAN.
-  - A header with an empty cell isn't detected and isn't cut at the gap, so such a sheet opens with the names `A1`,
-    `B1`, … and its header as data, for the user to correct (AC-03).
-  - A corrected range (AC-03) reads its empty rows as rows of NULLs, so they would count as rows.
+- **For DRIVN-60, before DRIVN-67 reads a sheet** (found 2026-11-28). The user decided all four on 2026-11-30, and ADR
+  0012 records the decisions; DRIVN-67 builds them:
+  - How DrivnX learns a cell's kind, and which cells count as not fitting: DrivnX's own walk counts each column's
+    cells by kind, and every cell of another kind than the column's type doesn't fit.
+  - String cells `TRUE`/`FALSE` count as booleans, as in a CSV.
+  - The header: DrivnX names columns from the header row itself, so an empty header cell becomes `column<n>`, as in a
+    CSV. The header and the range are DrivnX's, not DuckDB's.
+  - Rows whose every cell is empty are left out, inside a corrected range too.
 - A real `.xls` and a real password-protected `.xlsx`. DuckDB was only given a made-up OLE header, and DRIVN-66's
   tests use compound files written by hand.
 - XLSX on macOS and Windows (CI runs the load; the behaviours above were run on Linux only).
 - **For DRIVN-60 AC-06, from the measurements** (the spec is unchanged): neither of its limits catches the 555 MB
   unique-strings bomb (88×, under 2 GB), which took 654 MiB from a 6.3 MB file. DRIVN-66 checks both limits as
-  AC-06 says, but reads no shared strings, so this is DRIVN-67's when it calls `read_xlsx`. A `memory_limit` on the connection
-  that reads a workbook would bound memory whatever the ratio; which limit, and the message when it's hit, need
-  deciding. A sheet under both limits can still take about 18 s a GB to read in full.
+  AC-06 says, but reads no shared strings, so this is DRIVN-67's when it calls `read_xlsx`. The user decided on
+  2026-11-30 (ADR 0012) that every connection reading a workbook gets `PROFILE_MEMORY_LIMIT`, 4 GB. Running out gives
+  the existing messages: "DrivnX ran out of memory showing this page." for a page, and the profile's own for a run.
+  No spec revision. A sheet under both limits can still take about 18 s a GB to read in full.
 - XLSX speed on a cold disk, on macOS and Windows, and with several threads (measured on one, on a RAM disk).
 - Whether a Parquet read with `utf8_validation = 'strict'` quotes the bad value in its message.
 - Parquet timings on a cold disk (measured here with the file just written).

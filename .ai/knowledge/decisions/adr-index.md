@@ -25,6 +25,8 @@ evidence:
   sha256: a2b002e281db76dda85fb215d57870704fcdbb263ede072a5e0ec70ba082f6a5
 - path: docs/adr/0011-excel-extension-in-the-wheel.md
   sha256: 8e316dc6554ad07a04cd43959271fc043b4336642ba0bd737ec0c6756271d230
+- path: docs/adr/0012-how-a-sheet-is-typed.md
+  sha256: 2cbe54e21261fd569ac838d30b7ed173f77cec2c23b12425803384c36cab50e2
 ---
 # Architecture decisions
 
@@ -43,3 +45,4 @@ Index of the project's ADRs. Status comes from each file; the ADR text is the au
 | 0009 — A PostgreSQL read is stopped by DuckDB's interrupt, then by the server's cancel; a full profile reads PostgreSQL's text through the scanner | unknown | `docs/adr/0009-stopping-a-postgres-read.md` |
 | 0010 — How a profile reads a Parquet file: seeded slices, one in each eighth, and the row count from its metadata | unknown | `docs/adr/0010-parquet-sampling.md` |
 | 0011 — DuckDB's `excel` extension ships in the wheel, as its PostgreSQL extension does | unknown | `docs/adr/0011-excel-extension-in-the-wheel.md` |
+| 0012 — How a sheet is read and typed: DuckDB reads the values, DrivnX decides the range, header and types | unknown | `docs/adr/0012-how-a-sheet-is-typed.md` |
