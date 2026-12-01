@@ -329,6 +329,28 @@ export async function chooseSheets(sourceId: string, sheetIds: string[]): Promis
   return connectedFrom(response);
 }
 
+// A chosen sheet's range and header, the user's or found by DrivnX, and its typed columns (DRIVN-67).
+export type SheetDetail = Sheet & {
+  range: string;
+  range_corrected: boolean;
+  has_header: boolean;
+  // A column of more than one kind of cell has the physical type "mixed".
+  columns: Column[];
+};
+
+/** A chosen sheet's details. A refusal, such as a sheet that isn't chosen, says why (DRIVN-60 AC-02). */
+export async function getSheet(sourceId: string, sheetId: string): Promise<SheetDetail> {
+  const response = await fetch(`${SOURCES_PATH}/${sourceId}/sheets/${sheetId}`);
+  if (response.status === 404 || response.status === 409) {
+    const { detail } = await response.json();
+    throw new FileUnreadableError(detail);
+  }
+  if (!response.ok) {
+    throw new Error(`The server answered ${response.status}`);
+  }
+  return response.json();
+}
+
 export type Cell = { value: string | null; cut: boolean };
 
 export type RowsPage = {
@@ -362,6 +384,48 @@ export async function getObjectRows(sourceId: string, objectId: string, offset: 
   }
   // The password is needed or refused, or the object changed since it was listed: the server says.
   return connectedFrom(response);
+}
+
+/** A page of a chosen sheet's rows, read from the file and never saved (DRIVN-60 AC-10). A refusal says why. */
+export async function getSheetRows(sourceId: string, sheetId: string, offset: number): Promise<RowsPage> {
+  const response = await fetch(`${SOURCES_PATH}/${sourceId}/sheets/${sheetId}/rows?offset=${offset}`);
+  if (response.status === 404 || response.status === 409) {
+    const { detail } = await response.json();
+    throw new FileUnreadableError(detail);
+  }
+  if (!response.ok) {
+    throw new Error(`The server answered ${response.status}`);
+  }
+  return response.json();
+}
+
+/** The range entered isn't one (DRIVN-60 AC-03). The message is written for the user. */
+export class RangeRefusedError extends FileUnreadableError {}
+
+/** Correct a chosen sheet's range and header. It's saved as a new sheet, whose details come back with its new id
+ * (DRIVN-60 AC-03). A refusal says why. */
+export async function saveSheetSettings(
+  sourceId: string,
+  sheetId: string,
+  settings: { range: string; has_header: boolean },
+): Promise<SheetDetail> {
+  const response = await fetch(`${SOURCES_PATH}/${sourceId}/sheets/${sheetId}/settings`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(settings),
+  });
+  if (response.status === 422) {
+    const { detail } = await response.json();
+    throw new RangeRefusedError(typeof detail === "string" ? detail : "DrivnX couldn't save these settings.");
+  }
+  if (response.status === 404 || response.status === 409) {
+    const { detail } = await response.json();
+    throw new FileUnreadableError(detail);
+  }
+  if (!response.ok) {
+    throw new Error(`The server answered ${response.status}`);
+  }
+  return response.json();
 }
 
 export type SourceSettingsChoice = {

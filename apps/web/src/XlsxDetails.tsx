@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import { ConnectionRefusedError, chooseSheets, type Source, type XlsxSource } from "./api";
 import { SOURCES_QUERY } from "./DataExplorer";
+import { SheetDetails } from "./SheetDetails";
 import { fileSize } from "./sourceFormat";
 
 function failureMessage(error: Error): string {
@@ -14,10 +15,13 @@ function failureMessage(error: Error): string {
 export function XlsxDetails({ source }: { source: XlsxSource }) {
   const headingId = useId();
   const queryClient = useQueryClient();
-  const [chosen, setChosen] = useState(() => new Set(source.sheets.filter((sheet) => sheet.chosen).map(({ id }) => id)));
+  // By name, as a sheet whose settings are saved gets a new id (DRIVN-67). A workbook's sheet names are unique.
+  const [chosen, setChosen] = useState(() => new Set(source.sheets.filter((sheet) => sheet.chosen).map(({ name }) => name)));
+  const [openedName, setOpenedName] = useState<string | null>(null);
+  const opened = source.sheets.find((sheet) => sheet.name === openedName);
   const save = useMutation({
     // In workbook order, which is the order the user sees.
-    mutationFn: () => chooseSheets(source.id, source.sheets.filter(({ id }) => chosen.has(id)).map(({ id }) => id)),
+    mutationFn: () => chooseSheets(source.id, source.sheets.filter(({ name }) => chosen.has(name)).map(({ id }) => id)),
     onSuccess: (saved: XlsxSource) => {
       queryClient.setQueryData<Source[]>(SOURCES_QUERY, (sources) =>
         sources?.map((each) => (each.id === saved.id ? saved : each)),
@@ -25,12 +29,12 @@ export function XlsxDetails({ source }: { source: XlsxSource }) {
     },
   });
 
-  function choose(id: string, checked: boolean) {
+  function choose(name: string, checked: boolean) {
     const next = new Set(chosen);
     if (checked) {
-      next.add(id);
+      next.add(name);
     } else {
-      next.delete(id);
+      next.delete(name);
     }
     setChosen(next);
     save.reset();
@@ -66,10 +70,12 @@ export function XlsxDetails({ source }: { source: XlsxSource }) {
               <input
                 type="checkbox"
                 aria-label={`Choose ${sheet.name}`}
-                checked={chosen.has(sheet.id)}
-                onChange={(event) => choose(sheet.id, event.target.checked)}
+                checked={chosen.has(sheet.name)}
+                onChange={(event) => choose(sheet.name, event.target.checked)}
               />{" "}
-              {sheet.name}
+              <button type="button" className="object-name" onClick={() => setOpenedName(sheet.name)}>
+                {sheet.name}
+              </button>
               {sheet.hidden && <span className="unavailable"> · Hidden</span>}
             </li>
           ))}
@@ -80,6 +86,7 @@ export function XlsxDetails({ source }: { source: XlsxSource }) {
           Save selection
         </button>
       </form>
+      {opened && <SheetDetails key={opened.name} sourceId={source.id} sheetId={opened.id} name={opened.name} />}
     </section>
   );
 }
