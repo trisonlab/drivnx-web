@@ -2,6 +2,7 @@
 0012). The workbooks are written by hand, so the expected types come from the XML each test wrote."""
 
 import tracemalloc
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -386,6 +387,29 @@ def test_a_walk_that_types_no_rows_reads_no_further_than_the_header(tmp_path: Pa
     layout = sheet_layout(path, "Data", typed_rows=0)
 
     assert (layout.range, layout.has_header) == ("A1:B3", True)
+    assert [column.name for column in layout.columns] == ["id", "name"]
+    with pytest.raises(NotAWorkbook):
+        sheet_layout(path, "Data")
+
+
+def test_a_walk_that_types_no_rows_reads_no_more_shared_strings_than_its_headers(tmp_path: Path) -> None:
+    # ADR 0012: the header's names are the first two strings. The third is cut short, which only a walk that reads
+    # on, looking for TRUE and FALSE, would find; on a large table that reading takes seconds.
+    path = sheet(
+        tmp_path / "strings.xlsx",
+        rows([cell("A1", 0, kind="s"), cell("B1", 1, kind="s")], [cell("A2", 1), cell("B2", 2, kind="s")]),
+        dimension="A1:B2",
+        strings=["id", "name", "Ann"],
+    )
+    with zipfile.ZipFile(path) as archive:
+        parts = {entry.filename: archive.read(entry) for entry in archive.infolist()}
+    parts["xl/sharedStrings.xml"] = parts["xl/sharedStrings.xml"].replace(b"<t>Ann</t></si>", b"<t>Ann</si>")
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, part in parts.items():
+            archive.writestr(name, part)
+
+    layout = sheet_layout(path, "Data", typed_rows=0)
+
     assert [column.name for column in layout.columns] == ["id", "name"]
     with pytest.raises(NotAWorkbook):
         sheet_layout(path, "Data")

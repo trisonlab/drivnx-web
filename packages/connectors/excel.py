@@ -297,12 +297,13 @@ BOOLEAN_TEXT = ("TRUE", "FALSE")
 
 
 def _shared_strings(
-    archive: zipfile.ZipFile, part: str | None, wanted: set[int]
+    archive: zipfile.ZipFile, part: str | None, wanted: set[int], find_booleans: bool = True
 ) -> tuple[frozenset[int], dict[int, str]]:
     """The positions of the shared strings that read TRUE or FALSE, and the text of those `wanted`, the header's.
-    No other string is kept, and `<sst>` is emptied after each one, so a table of any size takes no more memory."""
+    No other string is kept, and `<sst>` is emptied after each one, so a table of any size takes no more memory.
+    Without `find_booleans`, it reads no further than the last string wanted."""
     booleans, texts = set(), {}
-    if part is None:
+    if part is None or not (wanted or find_booleans):
         return frozenset(), texts
     with archive.open(part) as stream:
         table = None
@@ -314,13 +315,15 @@ def _shared_strings(
                     table = element
             elif name == "si":
                 text = _runs(element)
-                if text.strip().upper() in BOOLEAN_TEXT:
+                if find_booleans and text.strip().upper() in BOOLEAN_TEXT:
                     booleans.add(position)
                 if position in wanted:
                     texts[position] = text
                 position += 1
                 if table is not None:
                     table.clear()
+                if not find_booleans and len(texts) == len(wanted):
+                    break
     return frozenset(booleans), texts
 
 
@@ -482,7 +485,8 @@ def sheet_layout(
             for cell in header.values()
             if cell.get("t") == "s" and (position := _stored(cell).strip()).isdecimal()
         }
-        booleans, header_strings = _shared_strings(archive, parts.strings, wanted)
+        # Typing no rows needs no booleans: then only the header's strings are read (ADR 0012).
+        booleans, header_strings = _shared_strings(archive, parts.strings, wanted, find_booleans=typed_rows > 0)
         shown = {column: _shown(cell, header_strings) for column, cell in header.items()}
         # The user's setting, or else every cell of it text, DuckDB's own rule (ADR 0012).
         found_header = (
