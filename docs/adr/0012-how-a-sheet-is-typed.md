@@ -121,9 +121,10 @@ that reusing the limit and the messages needs none.
 
 ## Consequences
 
-- **The walk costs time before a sheet's first page:** about 1.5 s for the first 100,000 rows of a 3-column sheet
-  (1.51 s measured, 14 MiB), and 3.9–4.5 s for 555 MB of shared strings. DRIVN-67 saves a sheet's columns the first
-  time its details are opened, so the walk doesn't run on every page.
+- **The walk costs time the first time a sheet's details are opened:** about 5–6 µs a cell, so 3.2–3.8 s for the
+  first 100,000 rows of a 6-column sheet, and 5.0–5.2 s with 555 MB of shared strings (measured through the API on
+  2026-12-01, `duckdb-xlsx-parquet.md`). DRIVN-67 saves a sheet's columns then. Later reads go only as far as its
+  header and the header's shared strings, 0.02 s, so the walk doesn't run on every page.
 - **A walk of the whole sheet,** which a full profile's not-fitting count needs in DRIVN-68, is slow. 468 s over a
   2.36 GB sheet was measured while another process used 3.5 cores, so that figure is high. DRIVN-68 re-measures it, and
   decides what a full profile counts.
@@ -131,5 +132,5 @@ that reusing the limit and the messages needs none.
   show it as a number.
 - **DrivnX parses a workbook's XML in Python.** As in `list_sheets`, `ElementTree` fetches no external entity, and
   expat limits how far entities expand. AC-06's limits bound how much there is to parse.
-- **Not tried yet:** cells and rows without the `r` attribute, which OOXML allows, and sheets with no `<dimension>`.
-  DRIVN-67's tests cover both.
+- **Cells and rows without the `r` attribute,** which OOXML allows, and sheets with no `<dimension>`, untried in
+  the spike, are read by DRIVN-67's tests.

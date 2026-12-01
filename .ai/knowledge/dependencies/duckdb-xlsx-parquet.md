@@ -313,7 +313,51 @@ counts each column's cells by kind and keeps no cell's text.
     and the load average from 3 to 14.8. So the 468 s is high: re-measure it before relying on it.
   - **Why it stays flat:** clearing each row isn't enough on its own, as cleared rows stay in their parent. The walk
     empties `<sheetData>` after each row and `<sst>` after each string.
-- **Not tried:** cells and rows without the `r` attribute, which OOXML allows, and a sheet without `<dimension>`.
+- **Not tried in the spike:** cells and rows without the `r` attribute, which OOXML allows, and a sheet without
+  `<dimension>`. DRIVN-67's tests read both (`test_xlsx_reading.py`).
+
+## Reading a sheet through the API: DRIVN-67 [measured 2026-12-01]
+
+Run with `tests/measure_large_xlsx.py` on `linux_amd64`, 8 cores, on the NVMe disk, each workbook dropped from the
+page cache before each step. The load average was 1.5–1.9 throughout, with a virtual machine the user runs taking
+about 28% of a core. Each step ran in a fresh process through the real API on a real workspace. Memory is that
+process's peak RSS; signing in and listing sources alone peaks at 101 MiB. There were two runs, one before the change
+below and one after. A range covers both; the strings workbook's later steps are from the run after.
+
+| Workbook | File | Unpacks to | Step | Time | Peak RSS |
+|---|---|---|---|---|---|
+| 250,000 rows × 6 columns, as in the table above | 9.2 MB | 56 MB | connect | 0.08 s | 131 MiB |
+| | | | details, first (walk of 100,000 rows, columns saved) | 3.18–3.85 s | 102 MiB |
+| | | | details, again (header only) | 0.02 s | 102 MiB |
+| | | | first page | 0.09–0.13 s | 137 MiB |
+| | | | page at row 200,000 | 0.79–0.84 s | 137 MiB |
+| 1,048,575 rows × 5 columns (number, name, date, amount, boolean), Excel's most | 32.9 MB | 201 MB | details, first | 2.77–3.34 s | 102 MiB |
+| | | | details, again | 0.02 s | 102 MiB |
+| | | | first page | 0.09 s | 137 MiB |
+| | | | page at row 1,000,000 | 3.17–3.53 s | 137 MiB |
+| 546,260 unique 1,000-character shared strings, each used (88×, within AC-06's limits) | 7.1 MB | 587 MB | details, first | 4.97–5.20 s | 102 MiB |
+| | | | details, again | 0.015 s | 102 MiB |
+| | | | first page | 3.42 s | 694 MiB |
+| | | | page at row 500,000 | 3.81 s | 694 MiB |
+| Sheet bomb, identical rows of 3 numbers | 7.4 MB | 2.54 GB | connect: refused with AC-06's 2 GB message | 0.06–0.07 s | 131 MiB |
+
+What this shows, against DRIVN-60's starting targets (the CSV's: metadata within 5 s, the first page within 2 s):
+- **A sheet's first opening is within 5 s** on these sheets. The walk costs about 5–6 µs a cell, so 3.2–3.8 s for
+  600,000 cells. [inferred] A sheet of 15 or more columns would take over 5 s the first time; DRIVN-60's target sheet
+  has 5.
+- **Later openings and first pages take a tenth of a second,** as the columns are kept and only the header is read
+  (ADR 0012).
+- **A deep page costs DuckDB's reading up to it:** 0.8 s at row 200,000 and 3.2–3.5 s at row 1,000,000. DRIVN-8 lets
+  later pages be slower.
+- **A table of large distinct shared strings is over the 2 s first-page target:** DuckDB parses the whole table before
+  its first row, 3.4 s for 555 MB, holding the strings (694 MiB, under `PROFILE_MEMORY_LIMIT`). It's an adversarial
+  workbook, which DrivnX can't make faster while `read_xlsx` reads the values (ADR 0012).
+- **The walk's memory is flat at 102 MiB of the process,** whatever the sheet.
+- **The change this measuring found:** the header-only walk still read the whole shared-strings table for TRUE and
+  FALSE, which it no longer needs: 4.27 s for every later opening of the strings workbook, and 8.17 s for its first
+  page. It now stops at the header's last string (`excel._shared_strings`, `find_booleans`), which gave the 0.015 s
+  and 3.42 s above.
+- **Not measured:** the full walk a full profile's count needs (DRIVN-68), and macOS and Windows.
 
 ## Parquet through `read_parquet` [measured unless marked]
 
