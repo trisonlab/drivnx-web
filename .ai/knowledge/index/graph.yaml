@@ -1,6 +1,6 @@
 schema: ai-skill-os/knowledge-graph/v1
 generated_by: ai-skills knowledge discover
-updated_at: '2026-12-05T09:44:28+00:00'
+updated_at: '2026-12-05T14:25:52+00:00'
 note: Index for retrieval only. Source files are the truth; follow the evidence.
 sources:
   .ai/knowledge/requirements/DRIVN-45.md: 021c964cae01690f64d4f984605da975da4a841869966c348c9aa5b87f4590a4
@@ -56,7 +56,7 @@ sources:
   .ai/knowledge/work/DRIVN-71.md: 1fe27494fdcf9e33946bbfe2a37cac7a9e9d097cdcfb005265abe02e1a0af880
   .ai/knowledge/work/DRIVN-72.md: 5b79ef9e78beeead6a15bfa912e2bb84610cebc16ac77ad9dc386b049a39e97e
   .ai/knowledge/work/DRIVN-73.md: 77f2b46dc7cb887b58b3c8e895ba5483d2850756cbc9c7314066020bf646d232
-  .github/workflows/ci.yml: 2b422ab2802952f88c49aeb9a34c7a32659f1579b1f29183b3f2e87d29a74dd8
+  .github/workflows/ci.yml: 8bbae194359645fd5fa491fa04d9b22da8b40131dde56e423030e1d0376a88af
   apps/local-api/local_api/app.py: 29b7b676aebd7ab89af295b2837e9305c8b9f08bbd3ac416038af43f8372b1ec
   apps/local-api/local_api/binding.py: 8c76ea6d3c19e6a0675913f0219a36bb2d9a28db55f177d50e5b288eda052d84
   apps/local-api/local_api/cli.py: 26db27c10b2abb82f3548a6f560ea41ec6cb94ca6394b98f667726098f5f32f0
@@ -164,7 +164,7 @@ sources:
   tests/golden/test_postgres_metrics.py: d57f8f21ff90e16ba28393e9c8d7ae387d256af697b694ef4db2f621c02adfa6
   tests/integration/test_artifact_store.py: 995516eb1275824d00a34ff51844b22575af5306a8d5304088d336cfcd3291de
   tests/integration/test_binding.py: 6cd2a298ab66d25c5d9b9ed24f487a8cce45e37ed0791841f89faa1f0fef1ad5
-  tests/integration/test_ci.py: 930159c58ddbeccb8d62f38e18c5226212844e758bb6e92abaf542b9fb8ff33d
+  tests/integration/test_ci.py: 812743c6c67fef1823780fb27fc1b4572ac3bdb820307640776c797a6ac247d2
   tests/integration/test_contract_rules.py: 2f69fe6e957a2c28bc07473e59a937a8f7287f25d0503076440b1e1d3bf30797
   tests/integration/test_credential_store.py: baffff738c6d2bfbc4a3b3cc071ea8483b332fbdcab22ecacaef283790503521
   tests/integration/test_csv_detection.py: 151b0c9244093baa1ad202837c722025f81464cb501245eacf0453f58f4327cb
@@ -3870,6 +3870,12 @@ edges:
   status: CONFIRMED
   evidence:
   - .github/workflows/ci.yml:1
+- from: module:.github/workflows/ci.yml
+  rel: implements
+  to: ticket:DRIVN-68
+  status: CONFIRMED
+  evidence:
+  - .github/workflows/ci.yml:15
 - from: module:apps/local-api/local_api/app.py
   rel: exposes
   to: endpoint:GET /api/workspace
@@ -7716,23 +7722,29 @@ edges:
   to: criterion:DRIVN-45/AC-34
   status: CONFIRMED
   evidence:
-  - tests/integration/test_ci.py:70
+  - tests/integration/test_ci.py:72
 - from: module:tests/integration/test_ci.py
   rel: verifies
   to: criterion:DRIVN-8/AC-50
   status: CONFIRMED
   evidence:
-  - tests/integration/test_ci.py:113
+  - tests/integration/test_ci.py:118
 - from: module:tests/integration/test_ci.py
   rel: verifies
   to: criterion:DRIVN-8/AC-53
   status: CONFIRMED
   evidence:
   - tests/integration/test_ci.py:1
-  - tests/integration/test_ci.py:32
-  - tests/integration/test_ci.py:47
-  - tests/integration/test_ci.py:60
-  - tests/integration/test_ci.py:113
+  - tests/integration/test_ci.py:34
+  - tests/integration/test_ci.py:49
+  - tests/integration/test_ci.py:62
+  - tests/integration/test_ci.py:118
+- from: module:tests/integration/test_ci.py
+  rel: verifies
+  to: ticket:DRIVN-68
+  status: CONFIRMED
+  evidence:
+  - tests/integration/test_ci.py:91
 - from: module:tests/integration/test_contract_rules.py
   rel: imports
   to: module:tests/conftest.py
