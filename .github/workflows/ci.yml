@@ -12,7 +12,8 @@ permissions:
 jobs:
   tests:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # Windows ran 27-28 of 30 minutes before DRIVN-68's million-row workbook tests added about 3.
+    timeout-minutes: 45
     # So a PostgreSQL fixture that didn't start fails the run, rather than skipping its tests.
     env:
       DRIVNX_REQUIRE_POSTGRES: "1"
