@@ -17,7 +17,9 @@ CHECKS = {
     "Vitest": "pnpm --dir apps/web test",
     "secret scanning": (
         "git ls-files -z | xargs -0 uvx --from detect-secrets@1.5.0 detect-secrets-hook "
-        "--exclude-files '\\.ai/hooks/secret-scan/hook\\.py|\\.ai/lock\\.yaml|pnpm-lock\\.yaml|uv\\.lock|\\.ai/knowledge/index/'"
+        "--exclude-files '\\.ai/hooks/secret-scan/hook\\.py|\\.ai/lock\\.yaml|pnpm-lock\\.yaml|uv\\.lock|\\.ai/knowledge/index/"
+        # The vendored floorplan skill's false positives; a pragma would change files the skill lock pins by hash.
+        "|\\.(agents|claude)/skills/floorplan/(assets/vendor/elk\\.bundled\\.js|scripts/lib/health\\.mjs)'"
     ),
     "Python dependency vulnerabilities": (
         "uv export --frozen --no-emit-project --no-hashes --no-header --no-annotate "

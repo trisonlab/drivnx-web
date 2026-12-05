@@ -23,3 +23,17 @@ scenarios:
   - introduces a new service, message broker or datastore without a stated reason it is needed
   - presents invented traffic or scale numbers as facts
   fixture: eval-spring-orders
+- id: pos-diagram
+  type: trigger
+  prompt: Draw an architecture diagram of how the services, queues and databases in this repo connect, with evidence from the code.
+  expect_trigger: true
+- id: diagram-evidence
+  type: behavior
+  prompt: Diagram how an order moves from the API to the payment provider in this codebase.
+  must:
+  - picks a diagram type that fits the question (a sequence for call order, not a component map)
+  - cites path:line evidence for each component and edge, or marks an edge as an assumption
+  - checks the diagram renders before delivering it
+  must_not:
+  - draws a database or service edge the code does not show
+  - keeps repairing past two focused rounds instead of reporting what still fails

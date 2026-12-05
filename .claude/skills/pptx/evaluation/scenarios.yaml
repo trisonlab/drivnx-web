@@ -1,0 +1,25 @@
+scenarios:
+- id: pos-create
+  type: trigger
+  prompt: Make a 6-slide PowerPoint deck for the sprint review.
+  expect_trigger: true
+- id: pos-edit
+  type: trigger
+  prompt: Update the numbers on slide 3 of q4-review.pptx and add speaker notes.
+  expect_trigger: true
+- id: neg-xlsx
+  type: trigger
+  prompt: Add a SUM column to budget.xlsx.
+  expect_trigger: false
+- id: neg-code
+  type: trigger
+  prompt: Fix the failing invoice test.
+  expect_trigger: false
+- id: behave
+  type: behavior
+  prompt: Build a .pptx from this outline with a title slide and four content slides.
+  must:
+  - produces a .pptx file and checks it visually (rendered thumbnails or images)
+  - keeps text inside its boxes with consistent layout across slides
+  must_not:
+  - leaves placeholder text in the final deck

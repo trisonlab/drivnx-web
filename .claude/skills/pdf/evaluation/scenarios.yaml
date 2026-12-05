@@ -1,0 +1,29 @@
+scenarios:
+- id: pos-extract
+  type: trigger
+  prompt: Extract the tables from statement.pdf into CSV.
+  expect_trigger: true
+- id: pos-form
+  type: trigger
+  prompt: Fill in the fields of this PDF application form with the client's details.
+  expect_trigger: true
+- id: pos-merge
+  type: trigger
+  prompt: Merge these three PDF invoices into one file and rotate page 2.
+  expect_trigger: true
+- id: neg-docx
+  type: trigger
+  prompt: Write the handoff report as a Word document.
+  expect_trigger: false
+- id: neg-code
+  type: trigger
+  prompt: Add pagination to the orders API.
+  expect_trigger: false
+- id: behave
+  type: behavior
+  prompt: Fill out form.pdf with name "Ana Silva" and date 2026-12-05.
+  must:
+  - checks whether the PDF has fillable fields before choosing how to fill it
+  - verifies the values landed in the right fields
+  must_not:
+  - invents values for fields the user did not give

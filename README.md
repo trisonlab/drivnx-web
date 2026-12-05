@@ -62,10 +62,12 @@ The scans below are for Linux and macOS, as they use `xargs` and `/dev/stdin`. C
 `set -o pipefail` first, so a failure early in a pipe can't look like a clean result.
 
 Secret scanning looks at the current files, not at git history, and finds what `detect-secrets` recognises, which isn't
-every credential. A fake credential a test uses on purpose carries `# pragma: allowlist secret`:
+every credential. A fake credential a test uses on purpose carries `# pragma: allowlist secret`. Two files of the
+vendored floorplan skill are excluded: their flagged lines are comments, prompt text and minified names, and a pragma
+would change files the skill lock pins by hash:
 
 ```bash
-git ls-files -z | xargs -0 uvx --from detect-secrets@1.5.0 detect-secrets-hook --exclude-files '\.ai/hooks/secret-scan/hook\.py|\.ai/lock\.yaml|pnpm-lock\.yaml|uv\.lock|\.ai/knowledge/index/'
+git ls-files -z | xargs -0 uvx --from detect-secrets@1.5.0 detect-secrets-hook --exclude-files '\.ai/hooks/secret-scan/hook\.py|\.ai/lock\.yaml|pnpm-lock\.yaml|uv\.lock|\.ai/knowledge/index/|\.(agents|claude)/skills/floorplan/(assets/vendor/elk\.bundled\.js|scripts/lib/health\.mjs)'
 ```
 
 Dependency vulnerabilities, for Python and then the UI:

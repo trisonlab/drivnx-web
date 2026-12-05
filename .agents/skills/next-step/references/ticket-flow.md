@@ -29,7 +29,11 @@ them as the "then" or "also" step, and only when they are installed.
 | A criterion is vague but not contradictory | `acceptance-criteria` (a contradiction is a spec change instead) | 3 Clear |
 | A library, standard or vendor behaviour is unknown | `research` | where it comes up |
 | A criterion or its evidence has a time, size or memory limit ("under 2 s on 1,000 rows") | `performance`, after the build and before `verification` | 6-7 |
-| The change adds a component, endpoint, table or dependency | `architecture-diff` | 8 Review |
+| The change adds a component, endpoint, table or dependency | `architecture-diff` (with change diagrams when the PR spans several layers) | 8 Review |
+| A first session on an unfamiliar codebase, or a PRD with no code yet | `floorplan` (map, or blueprint from the PRD) | 1 Orient |
+| A merge added or removed a module, service, route or screen and the project has a `floorplan/` map | `floorplan` (refresh) | 9 Ship |
+| The ticket asks for a diagram (system, flow, schema, PR) | `architecture` (references/diagrams.md) | where it comes up |
+| The deliverable is a .docx, .pdf, .pptx or .xlsx file (report, proposal, deck, estimate) | `docx` / `pdf` / `pptx` / `xlsx`, with `documentation` for the content | where it comes up |
 | The review finds duplication or a module doing two jobs | `refactoring`, then `verification` again | 8 Review |
 | Run commands, setup or user-facing behaviour changed | `documentation`, before `delivery` | 9 Ship |
 | A CI check fails after the PR opens | `ci-cd` (with `debugging`) | 9 Ship |

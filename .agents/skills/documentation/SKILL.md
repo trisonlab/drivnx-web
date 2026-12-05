@@ -23,6 +23,8 @@ Docs that are correct, findable and short. Wrong docs are worse than none.
 4. **Fit the existing docs**: update the document that already covers the topic instead of adding a parallel one; keep the project's tone and format; link instead of duplicating.
 5. **Comments in code** explain *why* (constraints, surprising decisions), not *what* the next line does.
 6. **Mark gaps**: if behaviour is unclear from the code, write it as an open question, not a guess.
+7. **Diagrams and one-page explainers**: a diagram follows the `architecture` skill's `references/diagrams.md` (type from the question, evidence, renders). An explanatory page leads with the conclusion, then structured sections (steps, tables, one diagram each); offer one for a complex flow, diagnosis or comparison, and make it only when asked.
+8. **Office formats**: when the deliverable must be a Word, PDF, PowerPoint or Excel file, use the imported `docx`, `pdf`, `pptx` or `xlsx` skill for the file itself; the rules above still decide its content.
 
 ## Output
 The changed or new documents, and a list of statements you could not verify.
