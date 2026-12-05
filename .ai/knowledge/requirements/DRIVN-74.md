@@ -184,7 +184,8 @@ API (`/api/ai`, plus one non-AI route):
   - `ColumnExplanation`: `probably_holds` / `stands_out` / `check_next`
 - Presets: a short list in `packages/ai` of `{label, base_url, model, mode, policy_url}`, written from spike 4a's
   results. Changing it needs a release.
-- Dependencies: none new. `httpx` serves the adapter and `keyring` the credential store.
+- Dependencies: `httpx` (BSD-3-Clause) moves from the dev group to the runtime dependencies and serves the adapter;
+  `keyring` serves the credential store. Nothing else is added.
 
 ## Acceptance Criteria
 - AC-01 (US-07): Given spike 4a, then a report in `docs/product-research/` records, for each candidate model on the same fixed profiles, the share of schema-valid answers, of statements with valid citations and of answers flagged for an unsupported claim, plus latency and tokens, and names the models that meet the bar. The presets and the locked prompt versions match the report.

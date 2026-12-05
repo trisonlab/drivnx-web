@@ -23,8 +23,8 @@ under MIT, Qwen3 under Apache-2.0).
 ## Decision
 
 **1. One OpenAI-compatible adapter serves every endpoint.** `packages/ai` calls `POST {base}/chat/completions` and
-`GET {base}/models` through `httpx`, which is already a dependency. No provider SDK is added. A fake provider serves
-tests.
+`GET {base}/models` through `httpx`, which the tests already use and which moves from the dev group to the runtime
+dependencies. No provider SDK is added. A fake provider serves tests.
 
 **2. Two modes, with rules on where requests may go.** External mode accepts only an `https` base URL. Local mode
 accepts only a loopback host (`127.0.0.1`, `::1` or `localhost`), so "nothing leaves this device" stays true. The
@@ -60,7 +60,8 @@ same validator (ADR 0015), and every endpoint gets the same prompt.
 
 ## Consequences
 
-- No new dependency: `httpx` serves the adapter and `keyring` the credential store (ADR 0008).
+- One runtime dependency added: `httpx` (BSD-3-Clause), until now a dev dependency, serves the adapter. `keyring`
+  serves the credential store (ADR 0008).
 - Quality depends on the model the user picks. Presets carry the spike's evidence; custom entries carry a label.
 - The disclosure can't name one provider's terms. It names the endpoint's host and links the policy of a preset
   (ADR 0014).
