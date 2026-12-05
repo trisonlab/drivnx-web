@@ -2,7 +2,7 @@
 
 - **Status:** Proposed 2026-11-17
 - **Date:** 2026-11-17
-- **Source:** The user's decisions in chat on 2026-11-17, recorded in spec `CFX-APP-ai-enablement` (deleted); now applied by spec `CFX-APP-ai-profiling`; direction doc
+- **Source:** The user's decisions in chat on 2026-11-17, recorded in spec `CFX-APP-ai-enablement` (deleted); now applied by spec `DRIVN-74`; direction doc
   Sections 1, 4, 6 and 11 ("External AI provider and local model: to be selected before M8"); Review Notes #9
 
 ## Context

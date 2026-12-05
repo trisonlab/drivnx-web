@@ -1,5 +1,7 @@
 ---
-id: CFX-APP-ai-profiling
+id: DRIVN-74
+external_key: DRIVN-74
+legacy_id: CFX-APP-ai-profiling
 kind: feature
 title: "AI on the Profile screen: consent-gated explanations for profiling results"
 summary: "Add optional external (Anthropic) and local (Ollama) AI behind one provider interface, so a user can ask for cited, plain-language help with a profile: explain a finding or a column, see what to look at first, find hidden missing values, and explain what changed since an earlier run, always after seeing exactly what will be sent. AI output is shown, never saved."
@@ -270,7 +272,7 @@ API (`/api/ai`, plus the non-AI routes):
 - **Cost:** the preview shows the estimated input tokens. DrivnX shows no prices.
 
 ## Verification
-- Each criterion is covered by a test naming its ID, such as `CFX-APP-ai-profiling/AC-01`, except that AC-29 is checked
+- Each criterion is covered by a test naming its ID, such as `DRIVN-74/AC-01`, except that AC-29 is checked
   by reading the documents.
 - pytest for `packages/ai`, `packages/profiling`, storage and the API; Vitest for the preview, settings, answer panel,
   Source settings and Changes view; Playwright for AC-28.

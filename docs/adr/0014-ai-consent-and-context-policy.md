@@ -2,7 +2,7 @@
 
 - **Status:** Proposed 2026-11-17
 - **Date:** 2026-11-17
-- **Source:** The user's decisions in chat on 2026-11-17, recorded in spec `CFX-APP-ai-enablement` (deleted); now applied by spec `CFX-APP-ai-profiling`; direction doc
+- **Source:** The user's decisions in chat on 2026-11-17, recorded in spec `CFX-APP-ai-enablement` (deleted); now applied by spec `DRIVN-74`; direction doc
   Sections 1 ("Egress must be explicit"), 6, 7 and 11 ("AI consent granularity"); ADR 0004; threat register
 
 ## Context
@@ -34,7 +34,7 @@ never written to SQLite or logs. Only validated suggestions are saved, as Inferr
 
 **6. The API key lives in the OS credential store,** through the same `local_api/credentials.py` store ADR 0008 set up for PostgreSQL passwords, set from the browser but never returned by any route.
 
-*Note (2026-12-04): M8 is now AI on the Profile screen (`CFX-APP-ai-profiling`), which saves no AI output. Until
+*Note (2026-12-04): M8 is now AI on the Profile screen (`DRIVN-74`), which saves no AI output. Until
 the Dictionary (M6) exists, the "confirmed definitions" and "dataset purpose" categories aren't offered, decision 5's
 "only validated suggestions are saved" doesn't come up, and the *Draft all undocumented* consequence below applies from
 M6. The rest of this ADR applies unchanged.*
