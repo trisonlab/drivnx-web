@@ -1,0 +1,25 @@
+scenarios:
+- id: pos-create
+  type: trigger
+  prompt: Build an Excel model of the project estimate with formulas for totals and a margin column.
+  expect_trigger: true
+- id: pos-clean
+  type: trigger
+  prompt: Clean up export.csv - fix the header row, drop the junk rows and save it as a spreadsheet.
+  expect_trigger: true
+- id: neg-pptx
+  type: trigger
+  prompt: Make a PowerPoint deck for the sprint review.
+  expect_trigger: false
+- id: neg-sql
+  type: trigger
+  prompt: Write a SQL migration that adds a status column to orders.
+  expect_trigger: false
+- id: behave
+  type: behavior
+  prompt: Create estimate.xlsx with line items, hours, rate and a computed total.
+  must:
+  - uses spreadsheet formulas for computed cells rather than hard-coded results
+  - recalculates and checks the file has no formula errors
+  must_not:
+  - writes computed totals as fixed numbers

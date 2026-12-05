@@ -1,0 +1,25 @@
+scenarios:
+- id: pos-create
+  type: trigger
+  prompt: Write the handoff report as a Word document with a table of contents and page numbers.
+  expect_trigger: true
+- id: pos-edit
+  type: trigger
+  prompt: Open contract.docx, accept the tracked changes in section 4 and add a comment on clause 7.
+  expect_trigger: true
+- id: neg-pdf
+  type: trigger
+  prompt: Merge these three PDF invoices into one file.
+  expect_trigger: false
+- id: neg-readme
+  type: trigger
+  prompt: Update the README with the new setup steps.
+  expect_trigger: false
+- id: behave
+  type: behavior
+  prompt: Turn notes.md into a formatted .docx memo with a heading style and a two-column table.
+  must:
+  - produces a valid .docx file and checks it opens or validates
+  - uses real Word heading styles and a real table rather than plain text formatting
+  must_not:
+  - writes the result as markdown or HTML and calls it a Word document

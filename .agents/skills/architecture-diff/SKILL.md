@@ -27,6 +27,8 @@ Catch structural drift while it is one pull request old: every new dependency is
 ## Output
 Structural changes table (change, evidence, classification), violations with the rule they break, and recommendations.
 
+When asked to visualize the change (or a PR description needs it): one view per touched layer, in the order the change propagates (storage -> boundaries and state -> interaction), each the union of before and after with one hop of unchanged context and every element marked added / removed / modified. The diagrams describe; the table above judges. Rules: the `architecture` skill's `references/diagrams.md`, section 4.
+
 ## Failure modes
 - Reviewing only the diff text and missing new dependencies created by injection or imports.
 - Calling something a violation without citing the rule; treating undocumented as forbidden.

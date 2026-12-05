@@ -28,8 +28,11 @@ Keep the structure of the system deliberate: each decision fits the existing arc
 ## Output
 A short design (diagram in text or Mermaid if useful): components, responsibilities, interactions, data ownership, failure handling; plus the ADR.
 
+For any diagram (one inside the design, or a request to "draw / visualize / diagram the system, a flow, the schema"): choose its type from the question, cite `path:line` evidence for every component and edge of a real codebase, and check that it renders before delivering. Rules: [references/diagrams.md](references/diagrams.md). For a whole-codebase onboarding map, use the imported `floorplan` skill when the project has it.
+
 ## Failure modes
 - Designing a target architecture that ignores the current code.
 - Microservices, events or new infrastructure without a driver that needs them.
 - Decisions with no recorded context, so nobody knows if they still apply.
 - Presenting assumed load or scale numbers as facts.
+- Diagrams with edges the code does not show, or one diagram trying to answer several questions.

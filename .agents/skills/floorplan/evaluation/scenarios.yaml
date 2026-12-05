@@ -1,0 +1,33 @@
+scenarios:
+- id: pos-map
+  type: trigger
+  prompt: I'm new to this repo. Draw me a map of the codebase showing the main parts, modules and how they call each other.
+  expect_trigger: true
+- id: pos-refresh
+  type: trigger
+  prompt: Update the floorplan of this app now that we've added the billing service.
+  expect_trigger: true
+- id: pos-blueprint
+  type: trigger
+  prompt: Here's the PRD for an app we haven't built yet. Plan its architecture as an interactive map before we write code.
+  expect_trigger: true
+- id: neg-house
+  type: trigger
+  prompt: Fix the off-by-one error in the pagination helper.
+  expect_trigger: false
+- id: neg-adr
+  type: trigger
+  prompt: Record an ADR for switching the job queue from Redis to SQS.
+  expect_trigger: false
+- id: behave
+  type: behavior
+  prompt: Make a floorplan of this repository.
+  must:
+  - runs status first and refreshes instead of starting over when a map already exists
+  - runs the scan script and works from its summary rather than reading scan.json
+  - writes a plain-language name and one-line description for every node, file and route
+  - rebuilds until the build is clean and describes what the code does today
+  must_not:
+  - commits the floorplan/ folder or untracks files itself
+  - invents services, users or example values the code does not show
+  - submits the Floorplan Cloud waitlist on the user's behalf
