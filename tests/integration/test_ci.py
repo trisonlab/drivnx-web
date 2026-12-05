@@ -85,10 +85,13 @@ def test_ci_runs_on_every_pull_request_and_on_main() -> None:
 
 
 def test_a_hung_job_is_stopped() -> None:
-    # Untried platforms could hang, and GitHub's own limit is 6 hours.
+    # Untried platforms could hang, and GitHub's own limit is 6 hours. The tests job has 45 minutes, as Windows
+    # takes about 30 since DRIVN-68.
     workflow = WORKFLOW.read_text(encoding="utf-8")
+    limits = [int(minutes) for minutes in re.findall(r"^    timeout-minutes: (\d+)$", workflow, flags=re.MULTILINE)]
 
-    assert workflow.count("timeout-minutes: 30\n") == workflow.count("runs-on:") == 2
+    assert len(limits) == workflow.count("runs-on:") == 2
+    assert max(limits) <= 45
 
 
 def test_no_test_file_needs_a_posix_module_just_to_load() -> None:
