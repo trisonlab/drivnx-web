@@ -2,7 +2,7 @@
 
 - **Status:** Proposed 2026-11-17
 - **Date:** 2026-11-17
-- **Source:** The user's decisions in chat on 2026-11-17, recorded in spec `CFX-APP-ai-enablement` (deleted); now applied by spec `CFX-APP-ai-profiling`; direction doc
+- **Source:** The user's decisions in chat on 2026-11-17, recorded in spec `CFX-APP-ai-enablement` (deleted); now applied by spec `DRIVN-74`; direction doc
   Sections 3 (confidence only on Inferred items), 6 (structured outputs only), 10 (AI fixtures) and 12 (trust-state rules)
 
 ## Context
@@ -38,7 +38,7 @@ Defined. Each action has a test that tries.
 **7. A new suggestion supersedes the open one** for the same target. The old one leaves the inbox and is recorded with a
 system `supersede` action.
 
-*Note (2026-12-04): M8 is now AI on the Profile screen (`CFX-APP-ai-profiling`). Its explanations are shown, never
+*Note (2026-12-04): M8 is now AI on the Profile screen (`DRIVN-74`). Its explanations are shown, never
 saved, so decisions 6 and 7 and the `SUPERSEDE` consequence apply from the first spec that saves AI output (M6).
 Decisions 1–5 apply to explanations: each cited statement plays the part of a "suggestion".*
 
