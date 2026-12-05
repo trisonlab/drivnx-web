@@ -1,6 +1,6 @@
 # 0014 — AI consent and context policy: workspace opt-in, a preview on every request, raw values never kept
 
-- **Status:** Proposed 2026-11-17
+- **Status:** Proposed 2026-11-17, revised 2026-12-05 (decision 7)
 - **Date:** 2026-11-17
 - **Source:** The user's decisions in chat on 2026-11-17, recorded in spec `CFX-APP-ai-enablement` (deleted); now applied by spec `DRIVN-74`; direction doc
   Sections 1 ("Egress must be explicit"), 6, 7 and 11 ("AI consent granularity"); ADR 0004; threat register
@@ -14,9 +14,9 @@ computed on request and never saved. AI is the first feature that sends anything
 ## Decision
 
 **1. Consent is hybrid.** Turning on External or Local AI is a workspace-level choice, and AI is off in a new workspace.
-Every request still opens a preview showing provider, model, destination, categories, fields, raw-values choice,
-estimated input tokens and the exact JSON payload, with Send and Cancel. Local mode uses the same preview, and only the
-destination line changes.
+Every request still opens a preview showing the endpoint host, model, whether it is a recommended preset, categories,
+fields, raw-values choice, estimated input tokens and the exact JSON payload, with Send and Cancel. Local mode uses the
+same preview, and only the destination line changes.
 
 **2. Context comes in categories:** metadata (required), statistics, findings, confirmed definitions and dataset purpose,
 all ticked by default and each able to be unticked. Raw values are a separate category, unticked by default.
@@ -32,7 +32,13 @@ preview ID, and Send refers to that ID. The browser can't change a payload after
 raw-values flag, the payload's SHA-256, token counts and outcome. Payload text, raw values and provider responses are
 never written to SQLite or logs. Only validated suggestions are saved, as Inferred items.
 
-**6. The API key lives in the OS credential store,** through the same `local_api/credentials.py` store ADR 0008 set up for PostgreSQL passwords, set from the browser but never returned by any route.
+**6. The API key lives in the OS credential store,** through the same `local_api/credentials.py` store ADR 0008 set up
+for PostgreSQL passwords, set from the browser but never returned by any route.
+
+**7. The user sees where requests go.** An external endpoint must use `https`; a local one must be a loopback host
+(ADR 0013). The preview's destination line, the header indicator and the disclosure name the endpoint's host. The
+disclosure says that host's own terms and data-use policy apply and links the policy for a recommended preset, with no
+claim of zero retention or compliance. A custom endpoint or model is labelled "Not evaluated by DrivnX".
 
 *Note (2026-12-04): M8 is now AI on the Profile screen (`DRIVN-74`), which saves no AI output. Until
 the Dictionary (M6) exists, the "confirmed definitions" and "dataset purpose" categories aren't offered, decision 5's
