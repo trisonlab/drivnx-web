@@ -135,20 +135,6 @@ def test_a_workbook_has_no_file_settings(client: TestClient, tmp_path: Path) -> 
     assert client.get("/api/sources").json() == [source]
 
 
-def test_a_workbook_isnt_profiled_until_its_sheets_can_be(
-    client: TestClient, tmp_path: Path
-) -> None:
-    # DRIVN-60/AC-01: a run of a workbook reads its chosen sheets (DRIVN-68). Until then a
-    # start is refused, and no run is saved.
-    source = client.post("/api/sources", json={"path": str(sales(tmp_path))}).json()
-
-    response = client.post("/api/profile-runs", json={"source_id": source["id"], "mode": "fast"})
-
-    assert response.status_code == 409, response.text
-    assert response.json()["detail"] == "Profiling a workbook isn't available yet."
-    assert client.get("/api/profile-runs").json() == []
-
-
 def test_chosen_sheets_stay_chosen_after_a_restart(
     start_drivnx: StartDrivnX, tmp_path: Path
 ) -> None:

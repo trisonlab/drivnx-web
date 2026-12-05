@@ -27,6 +27,8 @@ evidence:
   sha256: 8e316dc6554ad07a04cd43959271fc043b4336642ba0bd737ec0c6756271d230
 - path: docs/adr/0012-how-a-sheet-is-typed.md
   sha256: 2cbe54e21261fd569ac838d30b7ed173f77cec2c23b12425803384c36cab50e2
+- path: docs/adr/0013-how-a-workbook-is-profiled.md
+  sha256: 6a3d1cd7376c75586c6b295e0a852951a1770b9c920ffd622cdb0b0b15882885
 ---
 # Architecture decisions
 
@@ -46,3 +48,4 @@ Index of the project's ADRs. Status comes from each file; the ADR text is the au
 | 0010 — How a profile reads a Parquet file: seeded slices, one in each eighth, and the row count from its metadata | unknown | `docs/adr/0010-parquet-sampling.md` |
 | 0011 — DuckDB's `excel` extension ships in the wheel, as its PostgreSQL extension does | unknown | `docs/adr/0011-excel-extension-in-the-wheel.md` |
 | 0012 — How a sheet is read and typed: DuckDB reads the values, DrivnX decides the range, header and types | unknown | `docs/adr/0012-how-a-sheet-is-typed.md` |
+| 0013 — How a workbook is profiled: one run over its chosen sheets, each walked and read over the same rows | unknown | `docs/adr/0013-how-a-workbook-is-profiled.md` |

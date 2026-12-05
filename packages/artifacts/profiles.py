@@ -210,8 +210,8 @@ class ListedProfileRun:
     # What a database run's role could change in its objects as it started (DRIVN-52); None for
     # a file's run, or a database run from before.
     write_access: dict | None
-    # A database run's objects as `schema.object`, in the order it read them (DRIVN-57); None for
-    # a file's run.
+    # A database run's objects as `schema.object`, or a workbook run's sheets by name, in the order it
+    # read them (DRIVN-57, DRIVN-68); None for a file's run.
     objects: tuple[str, ...] | None
 
 
@@ -250,7 +250,11 @@ def _listed(row: Row) -> ListedProfileRun:
         json.loads(row.write_access) if row.write_access is not None else None,
         None
         if row.objects is None
-        else tuple(f"{found['schema']}.{found['name']}" for found in json.loads(row.objects)),
+        # A workbook's sheet has no schema (DRIVN-68).
+        else tuple(
+            f"{found['schema']}.{found['name']}" if found.get("schema") else found["name"]
+            for found in json.loads(row.objects)
+        ),
     )
 
 

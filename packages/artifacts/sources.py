@@ -678,7 +678,8 @@ class ChosenObject:
 
 
 def read_chosen_objects(engine: Engine, source_id: str) -> tuple[ChosenObject, ...]:
-    """The source's chosen objects, by schema then name, for a run (AC-18)."""
+    """The source's chosen objects, by schema then name, for a run (AC-18), or a workbook's chosen sheets in its order
+    (DRIVN-60 AC-11). A sheet has no schema, and an object no position."""
     with engine.connect() as connection:
         rows = connection.execute(
             text(
@@ -686,7 +687,7 @@ def read_chosen_objects(engine: Engine, source_id: str) -> tuple[ChosenObject, .
                 SELECT id, name, schema_name, object_name, object_kind FROM dataset
                 WHERE source_id = :source_id AND replaced_at IS NULL
                     AND object_name IS NOT NULL AND chosen
-                ORDER BY schema_name, object_name
+                ORDER BY schema_name, sheet_position, object_name
                 """
             ),
             {"source_id": source_id},

@@ -33,6 +33,7 @@ from artifacts.sources import (
 )
 from artifacts.workspace import Workspace
 from connectors.csv_files import CsvError, read_page, sniffed_columns
+from connectors.excel import NotAWorkbook, SheetUnreadable, TooLargeToUnpack
 from connectors.parquet_files import ParquetError, read_metadata
 from connectors.postgres import ConnectFailure, Reading, discover, reading_for
 from fastapi import APIRouter, HTTPException
@@ -53,9 +54,11 @@ from local_api.profile_jobs import (
     object_values_of,
     parquet_values_of,
     read_scope,
+    sheet_values_of,
     start_database_profile,
     start_parquet_profile,
     start_profile,
+    start_workbook_profile,
     values_of,
 )
 from local_api.pages import CellResponse, shown_cell
@@ -67,9 +70,11 @@ from local_api.postgres_api import (
     read_failed,
 )
 from local_api.sources_api import (
+    NOT_CHOSEN,
     cannot_read,
     current_encoding,
     is_available,
+    keep_chosen_columns,
     modified_at,
 )
 from local_api.write_access import can_write, refusal, write_access
@@ -77,8 +82,7 @@ from local_api.write_access import can_write, refusal, write_access
 RUN_IN_PROGRESS = "A profile is already running. Wait for it to finish, then try again."
 NOTHING_CHOSEN = "Choose the objects to profile first."
 TIME_LIMIT_NOT_HERE = "A time limit applies only to a database's full profile."
-# Until a run reads a workbook's chosen sheets (DRIVN-68).
-NO_WORKBOOK_RUNS = "Profiling a workbook isn't available yet."
+NO_SHEETS_CHOSEN = "Choose the sheets to profile first."
 OBJECTS_CHANGED = "{} changed since the list was refreshed. Refresh the list, then profile again."
 OBJECTS_CHANGED_JUST_NOW = "The list was refreshed just now. Start the profile again."
 ALREADY_FINISHED = "This profile has already finished."
@@ -141,7 +145,7 @@ class PatternResponse(BaseModel):
 
 
 class MetricResponse(BaseModel):
-    # A database run's object, as `schema.object`; None for a file's run.
+    # A database run's object, as `schema.object`, or a workbook run's sheet; None for a file's run.
     object: str | None = None
     column: str | None
     metric: str
@@ -163,8 +167,8 @@ class ObjectReadResponse(BaseModel):
 
     object: str
     # Its schema and name apart, which its values are asked for by (DRIVN-56), as `object`
-    # can't tell `"a.b".c` from `a."b.c"`.
-    schema: str
+    # can't tell `"a.b".c` from `a."b.c"`. A workbook's sheet has no schema (DRIVN-68).
+    schema: str | None
     name: str
     method: str
     # A full profile stopped reading it at its time limit, so it has no results (AC-20).
@@ -178,7 +182,8 @@ class ObjectReadResponse(BaseModel):
 
 class ProfileRunDetail(ProfileRunResponse):
     metrics: list[MetricResponse]
-    # A database run's objects, in the order it read them; none for a file's run.
+    # A database run's objects, or a workbook run's sheets, in the order it read them; none for a
+    # file's run.
     objects: list[ObjectReadResponse] = []
     # Whether the file's size or modified time differs from the run's now (AC-37), or `None` when
     # the file can't be looked at.
@@ -260,8 +265,11 @@ def _reading() -> Iterator[None]:
     """A file that can't be read, as a message for the user. DuckDB's text never travels."""
     try:
         yield
-    except (CsvError, ParquetError) as error:
+    except (CsvError, ParquetError, SheetUnreadable, TooLargeToUnpack) as error:
         raise cannot_read(str(error)) from None
+    except NotAWorkbook:
+        # A sheet gone or damaged since it was chosen, as a run says (DRIVN-60 AC-31).
+        raise cannot_read("DrivnX couldn't read this file.") from None
     except PermissionError:
         raise cannot_read("DrivnX doesn't have permission to read this file.") from None
     except (OSError, duckdb.Error):
@@ -323,11 +331,12 @@ def columns_now(
 def database_run_names(
     workspace: Workspace, scope: dict
 ) -> tuple[dict[str, str], dict[str, str]]:
-    """A database run's objects by dataset ID, as `schema.object`, and their columns by field
-    ID, from what its scope says it read."""
+    """A database run's objects by dataset ID, as `schema.object`, or a workbook run's sheets by
+    name (DRIVN-68), and their columns by field ID, from what its scope says it read."""
     objects = {found["dataset_id"]: found for found in scope["objects"]}
     named = {
-        dataset_id: f"{found['schema']}.{found['name']}" for dataset_id, found in objects.items()
+        dataset_id: f"{found['schema']}.{found['name']}" if found.get("schema") else found["name"]
+        for dataset_id, found in objects.items()
     }
     columns = {
         field_id: name
@@ -433,6 +442,28 @@ def profile_runs_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
         except Busy:
             raise HTTPException(status_code=409, detail=BUSY) from None
 
+    def start_workbook_run(workbook: StoredXlsxSource, body: ProfileRunRequest) -> str:
+        """A fast or full profile of a workbook's chosen sheets (DRIVN-68). Returns its ID."""
+        if body.time_limit_minutes is not None:
+            raise HTTPException(status_code=422, detail=TIME_LIMIT_NOT_HERE)
+        if not read_chosen_objects(workspace.engine, workbook.id):
+            raise HTTPException(status_code=409, detail=NO_SHEETS_CHOSEN)
+        if not is_available(workbook.path):
+            raise cannot_read(FILE_GONE)
+        with _reading():
+            stat = workbook.path.stat()
+        # A start writes, so a sheet kept without columns has them found now (ADR 0012, decision 7).
+        keep_chosen_columns(workspace, workbook)
+        sheets = read_chosen_objects(workspace.engine, workbook.id)
+        try:
+            return start_workbook_profile(
+                workspace, body.mode, workbook, sheets, stat, modified_at(stat)
+            )
+        except RunInProgress:
+            raise HTTPException(status_code=409, detail=RUN_IN_PROGRESS) from None
+        except Busy:
+            raise HTTPException(status_code=409, detail=BUSY) from None
+
     @router.post("", status_code=202)
     def start_run(body: ProfileRunRequest) -> ProfileRunResponse:
         no_such_source = HTTPException(status_code=404, detail="There's no such source.")
@@ -448,7 +479,7 @@ def profile_runs_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
         if isinstance(database, StoredParquetSource):
             return _response(existing_run(start_parquet_run(database, body)))
         if isinstance(database, StoredXlsxSource):
-            raise HTTPException(status_code=409, detail=NO_WORKBOOK_RUNS)
+            return _response(existing_run(start_workbook_run(database, body)))
         try:
             # Before the settings, so a correction saved after either replaces this dataset, and
             # the start is refused instead of reading with settings that aren't this dataset's.
@@ -503,6 +534,9 @@ def profile_runs_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
         )
         scope = read_profile_run(workspace.engine, run.id).scope
         if run.dataset_id is None:
+            source = find_source(workspace.engine, run.source_id)
+            if isinstance(source, StoredXlsxSource):
+                return workbook_run_detail(run, source, scope, observations)
             return database_run_detail(run, scope, observations)
         names = read_field_names(workspace.engine, run.dataset_id)
         return ProfileRunDetail(
@@ -519,6 +553,50 @@ def profile_runs_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
                     precision=observation.precision,
                 )
                 for observation in observations
+            ],
+        )
+
+    def workbook_run_detail(
+        run: ListedProfileRun,
+        source: StoredXlsxSource,
+        scope: dict,
+        observations: list[Observation],
+    ) -> ProfileRunDetail:
+        """Each metric with its sheet, and how each sheet was read (DRIVN-60 AC-11, AC-14)."""
+        sheets = {found["dataset_id"]: found for found in scope["objects"]}
+        named, columns = database_run_names(workspace, scope)
+        # A fast profile that reached a sheet's last row read all of it.
+        whole = {
+            seen.dataset_id
+            for seen in observations
+            if seen.metric == "rows_read" and seen.scope == "full"
+        }
+        replaced = replaced_datasets(workspace.engine, list(sheets))
+        return ProfileRunDetail(
+            **_response(run).model_dump(),
+            file_changed=_file_changed(source, scope),
+            objects=[
+                ObjectReadResponse(
+                    object=named[dataset_id],
+                    schema=None,
+                    name=found["name"],
+                    method="whole"
+                    if run.mode == "fast" and dataset_id in whole
+                    else found["method"],
+                    out_of_date=dataset_id in replaced,
+                )
+                for dataset_id, found in sheets.items()
+            ],
+            metrics=[
+                MetricResponse(
+                    object=named[seen.dataset_id],
+                    column=columns[seen.field_id] if seen.field_id else None,
+                    metric=seen.metric,
+                    value=seen.value,
+                    scope=seen.scope,
+                    precision=seen.precision,
+                )
+                for seen in observations
             ],
         )
 
@@ -691,6 +769,64 @@ def profile_runs_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
             method=method,
         )
 
+    def workbook_values(
+        run: ListedProfileRun,
+        workbook: StoredXlsxSource,
+        name: str | None,
+        column: str,
+        confirmed: bool,
+    ) -> ValuesResponse:
+        """A sheet column's values, read again from the rows the run read (DRIVN-60 AC-14)."""
+        planned = next(
+            (
+                found
+                for found in read_profile_run(workspace.engine, run.id).scope["objects"]
+                if found["name"] == name
+            ),
+            None,
+        )
+        chosen = next(
+            (
+                found
+                for found in read_chosen_objects(workspace.engine, workbook.id)
+                if found.name == name
+            ),
+            None,
+        )
+        # Only a chosen sheet is read (AC-02).
+        if chosen is None and any(sheet.name == name for sheet in workbook.sheets):
+            raise cannot_read(NOT_CHOSEN)
+        if planned is None or chosen is None:
+            raise HTTPException(status_code=404, detail=NO_SUCH_OBJECT)
+        # Its rows can't be read again as the run read them once its settings are corrected.
+        if replaced_datasets(workspace.engine, [planned["dataset_id"]]):
+            raise HTTPException(status_code=409, detail=OUT_OF_DATE.format(name))
+        position = next(
+            (at for at, field in enumerate(chosen.dataset.fields) if field.name == column), None
+        )
+        if position is None:
+            raise HTTPException(status_code=404, detail=NO_SUCH_COLUMN)
+        # Before the file is read, so a refusal shows nothing (AC-29).
+        if not confirmed and flagged(run.id, chosen.dataset.fields[position].id):
+            raise HTTPException(status_code=409, detail=POSSIBLY_SENSITIVE)
+        if not is_available(workbook.path):
+            raise cannot_read(FILE_GONE)
+        with _reading():
+            try:
+                found, whole = sheet_values_of(
+                    workspace, workbook, chosen, position, run.mode == "full"
+                )
+            except Busy:
+                raise HTTPException(status_code=409, detail=BUSY) from None
+        return _values_response(
+            run.id,
+            column,
+            "full" if whole else "sample",
+            found,
+            object=name,
+            method="full" if run.mode == "full" else "whole" if whole else "first_rows",
+        )
+
     @router.get("/{run_id}/values")
     def get_values(
         run_id: str,
@@ -705,6 +841,9 @@ def profile_runs_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
         if run.status != "completed":
             raise HTTPException(status_code=409, detail=NOT_COMPLETED)
         if run.dataset_id is None:
+            workbook = find_source(workspace.engine, run.source_id)
+            if isinstance(workbook, StoredXlsxSource):
+                return workbook_values(run, workbook, object, column, confirmed)
             return database_values(run, schema, object, column, confirmed)
         # Its columns may have been renamed since, and its settings no longer read the file.
         if not run.current_settings:

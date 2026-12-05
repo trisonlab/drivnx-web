@@ -14,6 +14,7 @@ from artifacts.sources import (
     add_csv_source,
     add_xlsx_source,
     find_source,
+    read_chosen_objects,
     save_sheet_columns,
     save_sheet_settings,
 )
@@ -278,3 +279,24 @@ def test_a_workspace_without_one_goes_back_to_0011_and_up_again_with_its_sheets(
         assert sheet(reopened, "Orders").fields == COLUMNS
     finally:
         reopened.close()
+
+
+def test_chosen_sheets_are_read_for_a_run_in_workbook_order_with_their_columns(workspace: Workspace) -> None:
+    # DRIVN-60/AC-11: one run reads `Orders` and then `Customers`, the workbook's order, not the names'.
+    source = StoredXlsxSource(
+        id="x1",
+        path=Path("/data/sales.xlsx"),
+        size_bytes=1,
+        modified_at="2026-11-30T00:00:00+00:00",
+        sheets=(
+            StoredSheet("orders", "Orders", hidden=False, chosen=True, fields=COLUMNS),
+            StoredSheet("notes", "Notes", hidden=False, chosen=False),
+            StoredSheet("customers", "Customers", hidden=False, chosen=True, fields=COLUMNS[:1]),
+        ),
+    )
+    assert add_xlsx_source(workspace.engine, source)
+
+    chosen = read_chosen_objects(workspace.engine, "x1")
+
+    assert [(found.name, found.kind) for found in chosen] == [("Orders", "sheet"), ("Customers", "sheet")]
+    assert [[field.name for field in found.dataset.fields] for found in chosen] == [["region", "units"], ["region"]]

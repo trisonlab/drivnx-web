@@ -281,7 +281,7 @@ function ColumnValuesSection({
           <p>
             Computed {new Date(found.computed_at).toLocaleString()} from{" "}
             {found.method
-              ? READ_AS[found.method](shown(found.rows_read))
+              ? readAs(of)[found.method](shown(found.rows_read))
               : parquet
                 ? found.scope === "full"
                   ? `every row, ${shown(found.rows_read)} rows`
@@ -684,6 +684,19 @@ const READ_AS: Record<NonNullable<ProfileRunDetail["objects"]>[number]["method"]
   full: (rows) => `every row, ${rows} rows`,
 };
 
+// How a workbook run read a sheet: a fast profile its first rows, even when that was all of it, and
+// a full one every row (DRIVN-60 AC-11).
+const SHEET_READ_AS: Record<DatabaseObject["method"], (rows: string) => string> = {
+  ...READ_AS,
+  whole: (rows) => `the first ${rows} rows, not random`,
+  first_rows: (rows) => `the first ${rows} rows, not random`,
+};
+
+/** How rows were read: a workbook's sheet has no schema (DRIVN-68). */
+function readAs(found: { schema: string | null } | undefined): typeof READ_AS {
+  return found && found.schema === null ? SHEET_READ_AS : READ_AS;
+}
+
 /** How a database run read an object, or, for its masked patterns on a full profile, the fast
  * reading they're from. */
 export function objectReading(
@@ -692,12 +705,12 @@ export function objectReading(
   patterns = false,
 ): string {
   if (patterns && found.patterns_from) {
-    return READ_AS[found.patterns_from.method](shown(found.patterns_from.rows));
+    return readAs(found)[found.patterns_from.method](shown(found.patterns_from.rows));
   }
   const rows = detail.metrics.find(
     (metric) => metric.object === found.object && metric.column === null && metric.metric === "rows_read",
   )?.value;
-  return READ_AS[found.method](shown(rows));
+  return readAs(found)[found.method](shown(rows));
 }
 
 function outOfDateNote(objects: string[]): string {
@@ -708,8 +721,10 @@ function outOfDateNote(objects: string[]): string {
 }
 
 /** A database run's results: one table per object, with how its rows were read, and each column's
- * values on request (DRIVN-56). No values that don't fit, which a typed column can't hold. */
-function DatabaseResults({ run }: { run: ProfileRun }) {
+ * values on request (DRIVN-56). No values that don't fit, which a typed column can't hold. A
+ * workbook run's are one table per sheet, whose columns do count them, and which say what a file's
+ * results say (DRIVN-60 AC-14). */
+function DatabaseResults({ run, workbook = false }: { run: ProfileRun; workbook?: boolean }) {
   const results = useQuery({ queryKey: ["profile-run", run.id], queryFn: () => getProfileRun(run.id) });
   const values = useValuesOnRequest(run);
   if (results.isError) {
@@ -730,9 +745,14 @@ function DatabaseResults({ run }: { run: ProfileRun }) {
       </p>
       {/* DRIVN-45 AC-32 */}
       <p>
-        These results describe each object as it was when this run read it, on{" "}
+        These results describe each {workbook ? "sheet" : "object"} as it was when this run read it, on{" "}
         {new Date(run.started_at).toLocaleString()}.
       </p>
+      {/* DRIVN-60 AC-14, as a file's: DRIVN-9 AC-36 and AC-37. */}
+      {workbook && !run.current_settings && <p>This profile used earlier settings, so its findings aren't current.</p>}
+      {workbook && results.data.file_changed && (
+        <p>This file has changed since this profile ran, so these results may be out of date.</p>
+      )}
       {outOfDate.length > 0 && <p>{outOfDateNote(outOfDate)}</p>}
       {stopped.length > 0 && (
         <p>No results for these objects, stopped at the time limit: {stopped.join(", ")}.</p>
@@ -761,6 +781,7 @@ function DatabaseResults({ run }: { run: ProfileRun }) {
                   <th scope="col">Precision</th>
                   <th scope="col">Missing</th>
                   <th scope="col">Distinct</th>
+                  {workbook && <th scope="col">Not fitting</th>}
                   <th scope="col">Shortest</th>
                   <th scope="col">Longest</th>
                   <th scope="col">Average</th>
@@ -785,6 +806,11 @@ function DatabaseResults({ run }: { run: ProfileRun }) {
                       <td id={evidenceId(column, "distinct_count", object)} tabIndex={-1}>
                         {withPercent(value("distinct_count"), value("distinct_percent"))}
                       </td>
+                      {workbook && (
+                        <td id={evidenceId(column, "not_fitting_count", object)} tabIndex={-1}>
+                          {shown(value("not_fitting_count"))}
+                        </td>
+                      )}
                       <td>{shown(value("shortest_length"))}</td>
                       <td>{shown(value("longest_length"))}</td>
                       <td>{shown(value("average_length"))}</td>
@@ -985,8 +1011,8 @@ export function ProfileTab({
       {mine[0]?.status === "interrupted" && <p>This profile was interrupted when DrivnX stopped.</p>}
       {didNotComplete && showingTheNewest && <p>The results below are from the run before.</p>}
       {completed ? (
-        source.kind === "postgres" ? (
-          <DatabaseResults key={completed.id} run={completed} />
+        source.kind === "postgres" || source.kind === "xlsx" ? (
+          <DatabaseResults key={completed.id} run={completed} workbook={source.kind === "xlsx"} />
         ) : (
           <Results key={completed.id} run={completed} parquet={source.kind === "parquet"} />
         )

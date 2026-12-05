@@ -1,7 +1,7 @@
 ---
 title: How DuckDB 2.0.0 reads XLSX (excel extension, bundled since DRIVN-65) and Parquet (built in)
 status: INFERRED
-updated: '2026-12-01'
+updated: '2026-12-05'
 evidence:
 - path: pyproject.toml
   sha256: c71c2ef5b8bce6cf8543d68821b1d79e42f9a92890f05e8787616ccd33f52612
@@ -10,7 +10,7 @@ evidence:
 - path: hatch_extensions.py
   sha256: cc234853bf038b133d5a0ce2b16141414de002b705404896bc28be4f8ae94051
 - path: packages/connectors/excel.py
-  sha256: bfe93f826e59f4b9304f220da4f6a1bc8f710a8fd87dfe7fcb118d496b6412d4
+  sha256: 5e93a6defd9f7038087423b14702254ea759451a8605d0deff568d0d48b4f543
 - path: tests/integration/test_excel_extension.py
   sha256: 33c51fa8cd1f3ff49fc8df450a99e970134fc8851c236b3c08a798631f6b3cd9
 - path: docs/adr/0006-postgres-extension-in-the-wheel.md
@@ -20,7 +20,7 @@ evidence:
 - path: packages/connectors/parquet_files.py
   sha256: 9722dfa438ff41e74b061172926806c585924d71656990a818bf5e1500e5261c
 - path: apps/local-api/local_api/sources_api.py
-  sha256: df4ca9762ead8f496019ba21f5a3e11e01c2ed1d2443da96fa7ad8dc58ab61bf
+  sha256: aa47f0c6fde54583c209492268a9ed9aafea298391d86b885cd315609d7b799c
 - path: tests/integration/test_parquet_sources.py
   sha256: fd808c9c8f1143e4633de0aa05d5a740a60f9b6956df11040aa289f760ec5dbd
 - path: tests/integration/test_parquet_preview_api.py
@@ -30,15 +30,15 @@ evidence:
 - path: tests/integration/test_parquet_results.py
   sha256: 9b66a0b4f210c1260e59a4d47db57b4ed92ddc1101ec54953f636b4580b7d629
 - path: apps/local-api/local_api/profile_runs_api.py
-  sha256: 11b8657c295c794e40a764c7b2b65c267689526de0e3561c8a1e3338ced961e9
+  sha256: a1209ca454ccfee24809e323e2181b1ecf930b2b170bba34cfc846dcdc1f9f87
 - path: docs/adr/0010-parquet-sampling.md
   sha256: a2b002e281db76dda85fb215d57870704fcdbb263ede072a5e0ec70ba082f6a5
 - path: docs/adr/0011-excel-extension-in-the-wheel.md
   sha256: 8e316dc6554ad07a04cd43959271fc043b4336642ba0bd737ec0c6756271d230
 - path: apps/local-api/local_api/profile_jobs.py
-  sha256: a6468cb270bf14e08421500ddf7a8471627fd68ed8eeb4af00d37c0e760d2038
+  sha256: e735903a962ba677199621d924ce651512406425d5091cbdf5ac9e6310c9dbce
 - path: tests/integration/test_xlsx_sources.py
-  sha256: e0fbe23d838b4124dcfc0e7d9c1530b419fc46a95a6988905323f247a2d6b255
+  sha256: 942797aa45ab2a37e81c5bf85c4d6a80c363b19d97eff3c30f0fa3fa2b744297
 - path: packages/artifacts/migrations/versions/0011_workbook_sheets.py
   sha256: b9364b41702a9826b2e1d6034fb5a20c303a3b08c76df79cb98fe61b19e61bfa
 - path: packages/artifacts/migrations/versions/0012_sheet_settings.py
@@ -48,9 +48,9 @@ evidence:
 - path: tests/integration/test_xlsx_sheets_api.py
   sha256: 85026ae3ac62f039b796abc7f2d93401c35185480d227250609b93d1df14cd42
 - path: tests/integration/test_xlsx_reading.py
-  sha256: 16b995c7a67edfea2462d3967883489d6df6f08a437f91c37f856ff6f17e222c
+  sha256: 597b7d7d65b8054dc946d263987765be1473e38384afd874be0e98ef64ed0dc0
 - path: tests/measure_large_xlsx.py
-  sha256: ea287451dc5c52ffca38cdea8e315bd0fd86c8837df580201dfa1cb9eb2a95e2
+  sha256: 5d26ed9da69a6f89ccb31ff6f0d91596a54ae14266341a8817fc043e07217870
 sources:
 - https://duckdb.org/docs/2.0/core_extensions/excel.html (retrieved 2026-11-14)
 - https://duckdb.org/docs/2.0/guides/file_formats/excel_import.html (retrieved 2026-11-14)
@@ -215,7 +215,7 @@ What this shows:
   the 2.51 GB one with `'1GB'` failed after 5.67 s at 1,144 MiB. **Connecting sets no limit:** `duckdb_connection`'s
   connections use DuckDB's default, 80% of RAM (12.2 GiB here), so the 2.51 GB one ran to 2,509 MiB, pushing about
   850 MB of this machine into swap, from a 28 MB file. Profile runs set `PROFILE_MEMORY_LIMIT`, 4 GB
-  (`apps/local-api/local_api/profile_jobs.py:64`, ADR 0004), which this one fits under (ADR 0011). The 1-million-string workbook fitted under 64 MB's limit, since
+  (`apps/local-api/local_api/profile_jobs.py:75`, ADR 0004), which this one fits under (ADR 0011). The 1-million-string workbook fitted under 64 MB's limit, since
   its strings total 35 MB.
 - **DuckDB stops none of the bombs by their size or ratio.** Neither the 2 GB nor the 200× rule is in the extension;
   DrivnX has to apply AC-06's limit itself.
@@ -270,8 +270,10 @@ The extension is only loaded then, so a platform with none bundled, or a damaged
   workbook's sheets: "This workspace has a workbook's sheets, so it stays at 0011." Migration `0012_sheet_settings`
   (DRIVN-67) adds `sheet_range` and `sheet_has_header`, NULL until the user corrects them. Its downgrade refuses a
   workspace with a correction: "This workspace has a sheet's corrected range or header, so it stays at 0012."
-- **Profiling a workbook is refused** with 409, "Profiling a workbook isn't available yet.", until DRIVN-68
-  (`profile_runs_api.py`). The source-level preview and file-settings routes refuse it too.
+- **A workbook is profiled by its chosen sheets** since DRIVN-68 (ADR 0013, `profile_runs_api.py`). With none chosen
+  a run is refused with 409, "Choose the sheets to profile first.", and none is saved. The source-level preview
+  ("A workbook is previewed one chosen sheet at a time.") and file-settings ("A workbook has no file settings.")
+  routes still refuse a workbook.
 - **Not verified:** a real `.xls` or a real password-protected `.xlsx` (no tool here writes them); macOS and Windows
   beyond CI, which passed on all three for PR #56.
 
@@ -388,7 +390,8 @@ requests that already write (commit `1492712`):
   `excel.sheet_layout`, `TYPED_ROWS`) before the write, and `sources.add_xlsx_source` saves the source and those
   columns in one transaction.
 - **Choosing sheets** (`PUT /api/sources/{id}/sheets`, `choose_sheets`) saves the choice, then walks each chosen sheet
-  with no kept columns, outside the write lock, and keeps them with `sources.save_sheet_columns`. Columns saved first
+  with no kept columns, outside the write lock, and keeps them with `sources.save_sheet_columns`
+  (`keep_chosen_columns`, which a workbook's profile run also calls before it starts, since DRIVN-68). Columns saved first
   stay. A sheet whose settings were saved meanwhile has a new id, so the `NoSuchSheet` is suppressed and its corrected
   columns stay.
 - **Correcting a range or header** (`PUT …/sheets/{id}/settings`) saves the columns it gives, as before.

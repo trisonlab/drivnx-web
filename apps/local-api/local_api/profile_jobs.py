@@ -29,10 +29,21 @@ from artifacts.sources import (
     StoredParquetSource,
     StoredPostgresSource,
     StoredSource,
+    StoredXlsxSource,
 )
 from artifacts.store import WorkspaceBusy
 from artifacts.workspace import Workspace
 from connectors.csv_files import CsvError, RowNotReadable, duckdb_connection, load_rows
+from connectors.excel import (
+    NotAWorkbook,
+    SheetUnreadable,
+    TooLargeToUnpack,
+    WalkStopped,
+    load_excel,
+    load_sheet_rows,
+    not_fitting,
+    sheet_layout,
+)
 from connectors.parquet_files import load_rows as load_parquet_rows
 from connectors.parquet_files import sample_slices
 from connectors.postgres import (
@@ -174,9 +185,9 @@ def start_profile(
                 run_id,
                 job,
                 source.path,
-                dataset,
                 stat,
                 functools.partial(_csv_observations, mode, source, encoding, dataset),
+                functools.partial(_dataset_findings, workspace, dataset),
             ),
             name=JOB_THREAD_NAME,
             daemon=True,
@@ -227,11 +238,71 @@ def start_parquet_profile(
                 run_id,
                 job,
                 source.path,
-                dataset,
                 stat,
                 functools.partial(
                     _parquet_observations, mode, source, dataset, slices, row_count
                 ),
+                functools.partial(_dataset_findings, workspace, dataset),
+            ),
+            name=JOB_THREAD_NAME,
+            daemon=True,
+        )
+        _jobs[run_id] = job
+    job.thread.start()
+    return run_id
+
+
+def start_workbook_profile(
+    workspace: Workspace,
+    mode: Mode,
+    source: StoredXlsxSource,
+    sheets: tuple[ChosenObject, ...],
+    stat: os.stat_result,
+    modified_at: str,
+) -> str:
+    """Record a profile of a workbook's chosen `sheets`, then work in the background. Returns its ID (DRIVN-68).
+
+    One run reads each sheet in turn, in the workbook's order, with its range and header as saved: its first
+    `FIRST_ROWS` rows on a fast profile, every row on a full one (ADR 0013). Raises `RunInProgress`, or `Busy`
+    while values are being worked out.
+    """
+    settings = {sheet.id: sheet for sheet in source.sheets}
+    job = _Job()
+    with _jobs_lock:
+        if _values_lock.locked():
+            raise Busy
+        run_id = start_only_profile_run(
+            workspace.engine,
+            scope={
+                "source_id": source.id,
+                "size_bytes": stat.st_size,
+                "modified_at": modified_at,
+                "objects": [
+                    {
+                        "dataset_id": found.dataset.id,
+                        "name": found.name,
+                        "range": settings[found.dataset.id].range,
+                        "has_header": settings[found.dataset.id].has_header,
+                        "types": [field.normalised_type for field in found.dataset.fields],
+                        "method": "first_rows" if mode == "fast" else "full",
+                    }
+                    for found in sheets
+                ],
+            },
+            mode=mode,
+            sample_size=FIRST_ROWS if mode == "fast" else None,
+            strategy="first_rows" if mode == "fast" else None,
+        )
+        job.thread = threading.Thread(
+            target=_run_profile,
+            args=(
+                workspace,
+                run_id,
+                job,
+                source.path,
+                stat,
+                functools.partial(_sheets_observations, mode, source, sheets, job),
+                lambda run_id: _objects_findings(workspace, run_id, sheets),
             ),
             name=JOB_THREAD_NAME,
             daemon=True,
@@ -378,6 +449,19 @@ def _run_database_profile(
             finally:
                 del _jobs[run_id]
                 job.ended.set()
+
+
+def _dataset_findings(
+    workspace: Workspace, dataset: StoredDataset, run_id: str
+) -> list[NewFinding]:
+    """A file's findings from its saved observations."""
+    return _new_findings(
+        run_id,
+        findings_for(
+            read_observations(workspace.engine, run_id),
+            {field.id: field.name for field in dataset.fields},
+        ),
+    )
 
 
 def _objects_findings(
@@ -727,6 +811,10 @@ class ParquetNotRead(CsvError):
     """A Parquet file that still reads as one has a value DuckDB can't read (DRIVN-63)."""
 
 
+# What reading a workbook can raise, besides DuckDB's and the file's own errors (DRIVN-68).
+WorkbookError = (NotAWorkbook, SheetUnreadable, TooLargeToUnpack, WalkStopped)
+
+
 def _same_file(before: os.stat_result, after: os.stat_result) -> bool:
     def identity(stat: os.stat_result) -> tuple[int, ...]:
         return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)
@@ -751,8 +839,11 @@ def _why_it_failed(error: Exception, path: Path, started_on: os.stat_result) -> 
         return NO_PERMISSION
     except OSError:
         return COULDNT_READ
-    if isinstance(error, (ColumnsChanged, ParquetNotRead)):
+    if isinstance(error, (ColumnsChanged, ParquetNotRead, SheetUnreadable, TooLargeToUnpack)):
         return str(error)
+    if isinstance(error, NotAWorkbook):
+        # A sheet damaged since it was chosen (DRIVN-60 AC-31).
+        return COULDNT_READ
     if isinstance(error, duckdb.OutOfMemoryException):
         return OUT_OF_MEMORY
     if isinstance(error, RowNotReadable):
@@ -780,11 +871,11 @@ def _run_profile(
     run_id: str,
     job: _Job,
     path: Path,
-    dataset: StoredDataset,
     started_on: os.stat_result,
     observe: Callable[[duckdb.DuckDBPyConnection], list[NewObservation]],
+    find: Callable[[str], list[NewFinding]],
 ) -> None:
-    """A file's run: what `observe` measures over the job's connection is saved, then findings."""
+    """A file's run: what `observe` measures over the job's connection is saved, then what `find` finds in it."""
     # In `finally`, so even a mistake in DrivnX can't leave a run refusing every later one.
     status = "failed"
     findings: list[NewFinding] = []
@@ -800,16 +891,11 @@ def _run_profile(
             add_observations(workspace.engine, Actor.SYSTEM, run_id, batch)
         # From what was saved, so a finding's evidence is exactly what it cites. A cancelled run
         # may have saved only some of it, and takes no findings.
-        findings = [] if job.stop.is_set() else _new_findings(
-            run_id,
-            findings_for(
-                read_observations(workspace.engine, run_id),
-                {field.id: field.name for field in dataset.fields},
-            ),
-        )
+        findings = [] if job.stop.is_set() else find(run_id)
         status = "completed"
-    except (CsvError, duckdb.Error, OSError, WorkspaceBusy) as error:
-        # DuckDB's message can quote a row from the file, so this must not travel any further.
+    except (CsvError, duckdb.Error, OSError, WorkspaceBusy, *WorkbookError) as error:
+        # DuckDB's message can quote a row from the file, so this must not travel any further. A walk stops only
+        # when the job is stopped (ADR 0013).
         if not job.stop.is_set():
             _failures[run_id] = _why_it_failed(error, path, started_on)
     finally:
@@ -944,6 +1030,54 @@ def _parquet_observations(
             or (metric != "not_fitting_count" and field.physical_type == "VARCHAR")
         ),
     ]
+
+
+def _sheets_observations(
+    mode: Mode,
+    source: StoredXlsxSource,
+    sheets: tuple[ChosenObject, ...],
+    job: _Job,
+    connection: duckdb.DuckDBPyConnection,
+) -> list[NewObservation]:
+    """Each sheet read as `mode` says, and what's saved for it, as for a CSV (ADR 0013).
+
+    A sheet is read twice over the same rows: the walk counts its cells by kind, which gives each column's values
+    that don't fit its saved type (ADR 0012, decision 3), and `read_xlsx` gives the values that are measured.
+    """
+    settings = {sheet.id: sheet for sheet in source.sheets}
+    rows = FIRST_ROWS if mode == "fast" else None
+    load_excel(connection)
+    observations: list[NewObservation] = []
+    for found in sheets:
+        job.object_name = found.name
+        saved = settings[found.dataset.id]
+        layout = sheet_layout(
+            source.path, found.name, saved.range, saved.has_header, typed_rows=rows, stopped=job.stop.is_set
+        )
+        # Observations are matched to fields by position, so the columns mustn't have changed.
+        if [column.name for column in layout.columns] != [field.name for field in found.dataset.fields]:
+            raise ColumnsChanged(COLUMNS_CHANGED)
+        # A range beside the sheet's cells has no columns, so no rows, and DuckDB can't hold a table of none.
+        if not layout.columns:
+            observations += _observations(found.dataset, MeasuredRows(0, True, ()), 0, 0)
+            continue
+        types = [field.normalised_type for field in found.dataset.fields]
+        whole = load_sheet_rows(connection, source.path, found.name, layout, types, ROWS_TABLE, rows)
+        measured = measure_rows(
+            connection, ROWS_TABLE, types, {}, every_row=True, count_duplicates=mode == "full"
+        )
+        connection.execute(f"DROP TABLE {ROWS_TABLE}")
+        # The walk's count, not one from the converted text, in which a plain number in a date column reads as a date.
+        counted = dataclasses.replace(
+            measured,
+            whole_file=whole,
+            columns=tuple(
+                dataclasses.replace(column, not_fitting=not_fitting(dict(walked.counts), column_type))
+                for column, walked, column_type in zip(measured.columns, layout.columns, types, strict=True)
+            ),
+        )
+        observations += _observations(found.dataset, counted, 0, 0)
+    return observations
 
 
 def _measure_with(
@@ -1093,6 +1227,34 @@ def parquet_values_of(
             # A typed column's empty text is a value, as in a run.
             blank_is_missing=False,
         )
+
+
+def sheet_values_of(
+    workspace: Workspace,
+    source: StoredXlsxSource,
+    sheet: ChosenObject,
+    position: int,
+    every_row: bool,
+) -> tuple[ColumnValues, bool]:
+    """A sheet column's values, read now from the rows its run read, its first `FIRST_ROWS` or every row, and never
+    saved (DRIVN-68), with whether those were all of its rows.
+
+    Raises `Busy` while a profile runs or other values are being worked out.
+    """
+    saved = next(found for found in source.sheets if found.id == sheet.dataset.id)
+    with _working_out_values(), duckdb_connection(workspace.temp_directory) as connection:
+        connection.execute(f"SET memory_limit = '{PROFILE_MEMORY_LIMIT}'")
+        load_excel(connection)
+        # Its range and header only, which reads no further than the header.
+        layout = sheet_layout(source.path, sheet.name, saved.range, saved.has_header, typed_rows=0)
+        # As a run checks, so a value can't be taken from the wrong column.
+        if [column.name for column in layout.columns] != [field.name for field in sheet.dataset.fields]:
+            raise ColumnsChanged(COLUMNS_CHANGED)
+        types = [field.normalised_type for field in sheet.dataset.fields]
+        whole = load_sheet_rows(
+            connection, source.path, sheet.name, layout, types, VALUES_TABLE, None if every_row else FIRST_ROWS
+        )
+        return values_for(connection, VALUES_TABLE, position, types[position], {}, every_row=True), whole
 
 
 def object_values_of(

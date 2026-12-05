@@ -350,6 +350,17 @@ def _stored_fields(layout: SheetLayout) -> tuple[StoredField, ...]:
     )
 
 
+def keep_chosen_columns(workspace: Workspace, source: StoredXlsxSource) -> None:
+    """Each chosen sheet's columns, kept when it's chosen or profiled and outside the write lock, for a sheet that has
+    none yet (ADR 0012, decision 7). One whose walk fails again stays without them."""
+    for sheet in source.sheets:
+        if sheet.chosen and not sheet.fields:
+            fields = _chosen_columns(source.path, sheet.name, sheet.range, sheet.has_header)
+            with suppress(NoSuchSheet):
+                # Unless its settings were saved meanwhile, with the columns they give.
+                save_sheet_columns(workspace.engine, source.id, sheet.id, fields)
+
+
 def _chosen_columns(
     path: Path, sheet: str, chosen_range: str | None = None, has_header: bool | None = None
 ) -> tuple[StoredField, ...]:
@@ -589,13 +600,7 @@ def sources_router(workspace: Workspace, kept: KeptPasswords) -> APIRouter:
             raise HTTPException(status_code=422, detail=NOT_A_SHEET) from None
         chosen = find_source(workspace.engine, source_id)
         assert isinstance(chosen, StoredXlsxSource)
-        # Each chosen sheet's columns, kept when it's chosen and outside the write lock (ADR 0012, decision 7).
-        for sheet in chosen.sheets:
-            if sheet.chosen and not sheet.fields:
-                fields = _chosen_columns(chosen.path, sheet.name, sheet.range, sheet.has_header)
-                with suppress(NoSuchSheet):
-                    # Unless its settings were saved meanwhile, with the columns they give.
-                    save_sheet_columns(workspace.engine, source_id, sheet.id, fields)
+        keep_chosen_columns(workspace, chosen)
         return _xlsx_response(chosen)
 
     def _chosen_sheet(source_id: str, sheet_id: str) -> tuple[StoredXlsxSource, StoredSheet]:
