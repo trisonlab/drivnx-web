@@ -1,4 +1,5 @@
-"""Measures reading a sheet (DRIVN-67) on large workbooks, through the real API on a real workspace.
+"""Measures reading a sheet (DRIVN-67) and profiling it (DRIVN-68) on large workbooks, through the real API on a
+real workspace.
 
 `uv run --frozen python tests/measure_large_xlsx.py <empty directory>`. The directory needs about 3 GB free while
 it runs, and should be on the disk being measured. Everything is removed afterwards, also after a failure. Not a
@@ -6,9 +7,10 @@ test: pytest doesn't collect this, as the figures depend on the machine.
 
 Each step runs in a fresh process, so its peak memory is its own: connecting (with the walk of the chosen sheet's
 first 100,000 rows, then saving its columns, ADR 0012 decision 7), a sheet's details twice (read only as far as its
-header), its first page and a page deep in it. The workbook is dropped from the page cache before each step, so
-the step reads the disk. Times are from sending the request to its answer; memory is the process's peak RSS, the
-app's own included, so a baseline step that only signs in is measured too.
+header), its first page and a page deep in it, then a fast profile, a full profile, and a full profile cancelled 3 s
+after it starts (DRIVN-60 AC-13, ADR 0013). The workbook is dropped from the page cache before each step, so the step
+reads the disk. Times are from sending the request to its answer, or to the run's end; memory is the process's peak
+RSS, the app's own included, so a baseline step that only signs in is measured too.
 """
 
 import json
@@ -140,10 +142,36 @@ def _peak_mib() -> float:
     return peak / 1024 / (1024 if sys.platform == "darwin" else 1)
 
 
+# A cancelled run is asked to stop this long after it starts, as AC-13 says.
+CANCEL_AFTER_SECONDS = 3
+
+
+def _profiled(client, source: str, mode: str, cancel: bool = False) -> dict:
+    """A run of the workbook, from its start to its end, or from its cancel to its end."""
+    started = time.perf_counter()
+    run = client.post("/api/profile-runs", json={"source_id": source, "mode": mode}).json()
+    if cancel:
+        time.sleep(CANCEL_AFTER_SECONDS)
+        started = time.perf_counter()
+        client.post(f"/api/profile-runs/{run['id']}/cancel")
+    while (ended := client.get(f"/api/profile-runs/{run['id']}").json())["status"] == "running":
+        time.sleep(0.05)
+    rows = [metric["value"] for metric in ended["metrics"] if metric["metric"] == "rows_read"]
+    return {
+        "status": ended["status"],
+        "seconds": round(time.perf_counter() - started, 3),
+        "peak_mib": round(_peak_mib()),
+        "rows": rows[0] if rows else None,
+        **({"failure": ended["failure"]} if ended["failure"] else {}),
+    }
+
+
 def step(workspace_dir: Path, path: Path, name: str, state: dict) -> dict:
     """One step, in this process, which is fresh."""
     workspace, client = _client(workspace_dir)
     try:
+        if name in PROFILES:
+            return _profiled(client, state["source"], *PROFILES[name])
         source, sheet = state.get("source"), state.get("sheet")
         address = f"/api/sources/{source}/sheets/{sheet}"
         request = {
@@ -173,6 +201,10 @@ def step(workspace_dir: Path, path: Path, name: str, state: dict) -> dict:
         workspace.close()
 
 
+# Each profile step's mode, and whether it's cancelled.
+PROFILES = {"fast profile": ("fast",), "full profile": ("full",), "full profile, cancelled": ("full", True)}
+
+
 def in_fresh_process(directory: Path, path: Path, name: str, state: dict) -> dict:
     drop_from_cache(path)
     found = subprocess.run(
@@ -191,7 +223,7 @@ def measure(directory: Path, path: Path, deep: int) -> list[tuple[str, dict]]:
     shutil.rmtree(directory / "workspace", ignore_errors=True)
     state: dict = {"deep": deep}
     results = []
-    for name in ("baseline", "connect", "details", "details, again", "first page", "a deep page"):
+    for name in ("baseline", "connect", "details", "details, again", "first page", "a deep page", *PROFILES):
         result = in_fresh_process(directory, path, name, state)
         results.append((name, result))
         if name == "connect":

@@ -5,9 +5,9 @@ import re
 import struct
 import zipfile
 import zlib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -210,6 +210,16 @@ class SheetColumn:
     # Its type in ADR 0003's names: the kind most of its non-empty cells share, a tie being "string".
     column_type: str
     not_fitting: int
+    # Its cells counted by kind, as the walk found them: what a profile counts as not fitting (ADR 0013).
+    counts: tuple[tuple[str, int], ...] = field(default=(), compare=False)
+
+
+class WalkStopped(Exception):
+    """A walk stopped because its caller asked it to, as a profile run that's cancelled does (ADR 0013)."""
+
+
+# How many rows a walk reads between asking whether to stop: well under a second's work.
+ROWS_BETWEEN_STOPS = 1_000
 
 
 @dataclass(frozen=True)
@@ -393,10 +403,14 @@ def _kind(
 ) -> str | None:
     """The kind of value a cell holds, or None when it holds none (ADR 0012)."""
     kind = cell.get("t", "n")
+    # Empty text, as a formula giving "" saves, is no value: DuckDB reads it as none (DRIVN-60 AC-04).
     if kind == "inlineStr":
-        return "boolean" if _text(cell).strip().upper() in BOOLEAN_TEXT else "string"
+        shown = _text(cell)
+        if not shown:
+            return None
+        return "boolean" if shown.strip().upper() in BOOLEAN_TEXT else "string"
     value = _child(cell, "v")
-    if value is None:
+    if value is None or (kind == "str" and not value.text):
         return None
     if kind == "b":
         return "boolean"
@@ -437,6 +451,14 @@ def _shown(cell: ElementTree.Element, strings: dict[int, str]) -> str:
     return _text(cell)
 
 
+def not_fitting(counts: Mapping[str, int], column_type: str) -> int:
+    """How many of a column's cells, counted by kind, don't fit `column_type` (ADR 0012). Text always fits, as every
+    value can be read as text."""
+    if column_type == "string":
+        return 0
+    return sum(counts.values()) - counts.get(column_type, 0)
+
+
 def _typed(counts: dict[str, int]) -> tuple[str, str, int]:
     """A column's kind, type and cells not fitting it, from its cells counted by kind (ADR 0012)."""
     if not counts:
@@ -445,10 +467,7 @@ def _typed(counts: dict[str, int]) -> tuple[str, str, int]:
     leading = [kind for kind, count in counts.items() if count == most]
     column_type = TYPES.get(leading[0], "string") if len(leading) == 1 else "string"
     kind = "mixed" if len(counts) > 1 else leading[0]
-    # Text always fits, as every value can be read as text.
-    if column_type == "string":
-        return kind, column_type, 0
-    return kind, column_type, sum(counts.values()) - counts.get(column_type, 0)
+    return kind, column_type, not_fitting(counts, column_type)
 
 
 def sheet_layout(
@@ -456,16 +475,18 @@ def sheet_layout(
     sheet: str,
     chosen_range: str | None = None,
     has_header: bool | None = None,
-    typed_rows: int = TYPED_ROWS,
+    typed_rows: int | None = TYPED_ROWS,
+    stopped: Callable[[], bool] = lambda: False,
 ) -> SheetLayout:
     """A worksheet's range, whether its first row is its header, and each column's name and type, from its
     XML (ADR 0012). Keeps no cell's value but the header's. Types come from the first `typed_rows` below the
-    header; with none, every column is text and nothing past the header is read. Raise `NotAWorkbook` if
-    there's no such worksheet or it's damaged, and `TooLargeToUnpack` as `list_sheets` does."""
+    header, or every row with `None`; with none, every column is text and nothing past the header is read. Raise
+    `NotAWorkbook` if there's no such worksheet or it's damaged, `TooLargeToUnpack` as `list_sheets` does, and
+    `WalkStopped` once `stopped()` says so."""
     with _opened(path) as archive:
         parts = _parts(archive, sheet)
         styles = _style_kinds(archive, parts.styles)
-        extent = _dimension(archive, parts.sheet) or _extent(archive, parts.sheet)
+        extent = _dimension(archive, parts.sheet) or _extent(archive, parts.sheet, stopped)
         if chosen_range is None:
             reference = extent
         else:
@@ -486,7 +507,7 @@ def sheet_layout(
             if cell.get("t") == "s" and (position := _stored(cell).strip()).isdecimal()
         }
         # Typing no rows needs no booleans: then only the header's strings are read (ADR 0012).
-        booleans, header_strings = _shared_strings(archive, parts.strings, wanted, find_booleans=typed_rows > 0)
+        booleans, header_strings = _shared_strings(archive, parts.strings, wanted, find_booleans=typed_rows is None or typed_rows > 0)
         shown = {column: _shown(cell, header_strings) for column, cell in header.items()}
         # The user's setting, or else every cell of it text, DuckDB's own rule (ADR 0012).
         found_header = (
@@ -500,8 +521,8 @@ def sheet_layout(
             )
         )
         first_data = top + 1 if found_header else top
-        last_typed = min(bottom, first_data + typed_rows - 1)
-        counts = _counts(archive, parts.sheet, (left, first_data, right, last_typed), styles, booleans)
+        last_typed = bottom if typed_rows is None else min(bottom, first_data + typed_rows - 1)
+        counts = _counts(archive, parts.sheet, (left, first_data, right, last_typed), styles, booleans, stopped)
     columns = range(left, right + 1)
     names = names_from_row(
         tuple(shown.get(column) if found_header else None for column in columns)
@@ -511,7 +532,9 @@ def sheet_layout(
         found_header,
         parts.date1904,
         tuple(
-            SheetColumn(name, *_typed(counts.get(column, {})))
+            SheetColumn(
+                name, *_typed(counts.get(column, {})), counts=tuple(sorted(counts.get(column, {}).items()))
+            )
             for name, column in zip(names, columns, strict=True)
         ),
     )
@@ -569,11 +592,13 @@ def _rows(
                 data.clear()
 
 
-def _extent(archive: zipfile.ZipFile, part: str) -> str:
+def _extent(archive: zipfile.ZipFile, part: str, stopped: Callable[[], bool] = lambda: False) -> str:
     """The range from the top-left of the sheet's cells to their bottom-right, for a sheet with no
-    `<dimension>`."""
+    `<dimension>`. Raise `WalkStopped` once `stopped()` says so, as `_counts` does."""
     left = top = right = bottom = None
-    for number, cells in _rows(archive, part):
+    for walked, (number, cells) in enumerate(_rows(archive, part), start=1):
+        if walked % ROWS_BETWEEN_STOPS == 0 and stopped():
+            raise WalkStopped
         for column, _ in cells:
             left = column if left is None else min(left, column)
             right = column if right is None else max(right, column)
@@ -600,11 +625,15 @@ def _counts(
     bounds: tuple[int, int, int, int],
     styles: tuple[str, ...],
     booleans: frozenset[int],
+    stopped: Callable[[], bool] = lambda: False,
 ) -> dict[int, dict[str, int]]:
-    """Each column's cells within `bounds`, from its top row, counted by kind."""
+    """Each column's cells within `bounds`, from its top row, counted by kind. Raise `WalkStopped` once `stopped()`
+    says so, which it's asked every `ROWS_BETWEEN_STOPS` rows."""
     left, top, right, bottom = bounds
     counts: dict[int, dict[str, int]] = {}
-    for number, cells in _rows(archive, part):
+    for walked, (number, cells) in enumerate(_rows(archive, part), start=1):
+        if walked % ROWS_BETWEEN_STOPS == 0 and stopped():
+            raise WalkStopped
         if number > bottom:
             break
         if number < top:
@@ -648,11 +677,12 @@ def _reference(left: int, top: int, right: int, bottom: int) -> str:
 # Excel's last day, 9999-12-31, as a serial in each date system. 1904's count starts 1,462 days later.
 LAST_SERIAL = 2_958_465
 LAST_SERIAL_1904 = LAST_SERIAL - 1_462
-# The page's columns, by position, so no name from the sheet is written into SQL.
-SHEET_ROWS = (
+# The sheet's cells in a range, its columns by position, so no name from the sheet is written into SQL. A row with
+# every cell empty isn't one.
+SHEET_CELLS = (
     "SELECT {shown} FROM read_xlsx("
     "?, sheet = ?, range = ?, header = false, all_varchar = true, stop_at_empty = false"
-    ") AS cells({columns}) WHERE {not_empty} LIMIT ? OFFSET ?"
+    ") AS cells({columns}) WHERE {not_empty}"
 )
 
 
@@ -755,21 +785,13 @@ def read_sheet_page(
     first_data = top + 1 if layout.has_header else top
     if not names or first_data > bottom:
         return CsvPage(names, [], 0)
-    cells = [f"c{n}" for n in range(len(names))]
-    shown = ", ".join(
-        f"left({_converted(cell, column.column_type, layout.date1904)}, {MAX_CELL_CHARACTERS + 1})"
-        for cell, column in zip(cells, layout.columns, strict=True)
-    )
+    cells = _cells_sql(layout, [column.column_type for column in layout.columns], cut=True)
     with duckdb_connection(temp_directory) as connection:
         connection.execute(f"SET memory_limit = '{memory_limit}'")
         load_excel(connection)
         try:
             rows = connection.execute(
-                SHEET_ROWS.format(
-                    shown=shown,
-                    columns=", ".join(cells),
-                    not_empty=" OR ".join(f"{cell} IS NOT NULL" for cell in cells),
-                ),
+                f"{cells} LIMIT ? OFFSET ?",
                 [
                     literal_path(path),
                     sheet,
@@ -784,6 +806,48 @@ def read_sheet_page(
             # Changed or damaged since its layout was read. DuckDB's message names the path.
             raise NotAWorkbook from None
     return CsvPage(names, rows, 0)
+
+
+def _cells_sql(layout: SheetLayout, types: Sequence[str], cut: bool) -> str:
+    """`SHEET_CELLS` for the layout's columns, each converted by its type in `types`, and cut as a page shows it
+    with `cut`."""
+    cells = [f"c{n}" for n in range(len(layout.columns))]
+    converted = [_converted(cell, column_type, layout.date1904) for cell, column_type in zip(cells, types, strict=True)]
+    return SHEET_CELLS.format(
+        shown=", ".join(
+            f"left({value}, {MAX_CELL_CHARACTERS + 1}) AS {cell}" if cut else f"{value} AS {cell}"
+            for cell, value in zip(cells, converted, strict=True)
+        ),
+        columns=", ".join(cells),
+        not_empty=" OR ".join(f"{cell} IS NOT NULL" for cell in cells),
+    )
+
+
+def load_sheet_rows(
+    connection: duckdb.DuckDBPyConnection,
+    path: Path,
+    sheet: str,
+    layout: SheetLayout,
+    types: Sequence[str],
+    table: str,
+    rows: int | None,
+) -> bool:
+    """A sheet's rows below its header into `table`, as text converted by `types`, its columns named `c0`, `c1` and
+    so on, as profiling measures them (ADR 0013). Its first `rows` by row number, as the walk counts them, or every
+    row with `None`. True if that's every row the layout's range holds. The connection must have loaded the
+    extension."""
+    left, top, right, bottom = _bounds(layout.range)
+    first_data = top + 1 if layout.has_header else top
+    last = bottom if rows is None else min(bottom, first_data + rows - 1)
+    columns = [f"c{n}" for n in range(len(layout.columns))]
+    if first_data > bottom:
+        connection.execute(f"CREATE TABLE {table} ({', '.join(f'{column} VARCHAR' for column in columns)})")
+        return True
+    connection.execute(
+        f"CREATE TABLE {table} AS {_cells_sql(layout, types, cut=False)}",
+        [literal_path(path), sheet, _reference(left, first_data, right, last)],
+    )
+    return last == bottom
 
 
 def extension_file(platform: str) -> Path | None:

@@ -11,6 +11,7 @@ from connectors.excel import (
     SheetColumn,
     SheetUnreadable,
     TooLargeToUnpack,
+    WalkStopped,
     read_sheet_page,
     sheet_layout,
 )
@@ -693,3 +694,33 @@ def test_a_path_like_a_glob_and_a_sheet_name_with_a_quote_read_that_file_and_she
     layout = sheet_layout(path, "It's")
 
     assert read_sheet_page(path, "It's", layout, 0, 50, tmp_path, MEMORY).rows == [("real",)]
+
+
+def test_a_walk_stops_when_asked_even_while_finding_a_sheets_extent(tmp_path: Path) -> None:
+    # DRIVN-60/AC-13: a sheet with no `<dimension>` is walked once to find its extent before its cells are counted,
+    # and a cancel must stop that walk too (ADR 0013). Row 5,000 is damaged, so a walk that doesn't stop reaches it.
+    path = sheet(
+        tmp_path / "undimensioned.xlsx",
+        rows([text("A1", "id")], *([cell(f"A{n}", n)] for n in range(2, 5_000)))
+        + '<row r="x"><c><v>9</v></c></row>',
+    )
+
+    with pytest.raises(WalkStopped):
+        sheet_layout(path, "Data", typed_rows=None, stopped=lambda: True)
+
+
+@pytest.mark.parametrize(
+    "empty",
+    ['<c r="A5" t="str"><f>IF(1,"",1)</f><v></v></c>', '<c r="A5" t="inlineStr"><is><t></t></is></c>'],
+    ids=["formula_giving_empty_text", "empty_inline_text"],
+)
+def test_a_cell_whose_saved_value_is_empty_text_is_empty(tmp_path: Path, empty: str) -> None:
+    # DRIVN-60: a cell's value is its saved result, and a column is typed from its non-empty cells (AC-04, ADR 0012
+    # decision 3). DuckDB reads empty text as no value, so its row isn't one a profile measures either.
+    path = sheet(
+        tmp_path / "amounts.xlsx",
+        rows([text("A1", "amount")], [cell("A2", 1)], [cell("A3", 2)], [cell("A4", 3)]) + f'<row r="5">{empty}</row>',
+        dimension="A1:A5",
+    )
+
+    assert sheet_layout(path, "Data").columns == (SheetColumn("amount", "number", "number", 0),)

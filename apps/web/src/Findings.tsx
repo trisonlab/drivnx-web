@@ -124,15 +124,16 @@ export function Findings({ source, openedRunId }: { source: Source | undefined; 
     queryFn: () => getFindings(run?.id ?? ""),
     enabled: run !== undefined,
   });
-  // A database run's findings say how each object was read, which its results hold. The Profile tab
-  // asks for the same run, so this is one request.
+  // A database run's findings say how each object was read, and a workbook run's each sheet
+  // (DRIVN-68), which its results hold. The Profile tab asks for the same run, so this is one request.
   const database = source?.kind === "postgres";
+  const byObject = database || source?.kind === "xlsx";
   const detail = useQuery({
     queryKey: ["profile-run", run?.id],
     queryFn: () => getProfileRun(run?.id ?? ""),
-    enabled: run !== undefined && database,
+    enabled: run !== undefined && byObject,
   });
-  const shown = database ? detail.data && findings.data : findings.data;
+  const shown = byObject ? detail.data && findings.data : findings.data;
   return (
     <section aria-labelledby={headingId}>
       <h3 id={headingId}>Findings</h3>

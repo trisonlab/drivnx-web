@@ -488,11 +488,13 @@ export type ProfileRunDetail = ProfileRun & {
   // Whether the file's size or modified time differs from the run's now (AC-37), or `null` when
   // the file can't be looked at.
   file_changed: boolean | null;
-  // A database run's objects, each with how its rows were read (DRIVN-45 AC-18).
+  // A database run's objects, or a workbook run's sheets, each with how its rows were read
+  // (DRIVN-45 AC-18, DRIVN-60 AC-11).
   objects?: {
     object: string;
-    // Its schema and name apart, which its values are asked for by (DRIVN-56).
-    schema: string;
+    // Its schema and name apart, which its values are asked for by (DRIVN-56). A sheet has no
+    // schema (DRIVN-68).
+    schema: string | null;
     name: string;
     method: "page_sample" | "whole" | "first_rows" | "view_first_rows" | "full";
     // A full profile stopped reading it at its time limit, so it has no results (DRIVN-45 AC-20).
@@ -550,11 +552,12 @@ export async function getColumnValues(
   runId: string,
   column: string,
   confirmed: boolean,
-  of?: { schema: string; name: string },
+  of?: { schema: string | null; name: string },
 ): Promise<ColumnValues> {
   const params = new URLSearchParams({
     column,
-    ...(of && { schema: of.schema, object: of.name }),
+    ...(of?.schema && { schema: of.schema }),
+    ...(of && { object: of.name }),
     ...(confirmed && { confirmed: "true" }),
   });
   const response = await fetch(`${PROFILE_RUNS_PATH}/${runId}/values?${params}`);
