@@ -21,7 +21,8 @@ answer the user can accept as-is:
 -> Recommended: ...
 ```
 
-Wait for the answers, recompute the frontier, ask the next round.
+Word each question so that "yes" accepts your recommended answer. Wait for the answers, recompute the frontier, ask the
+next round.
 
 ## Facts versus decisions
 - Facts are your job: anything in the code, config, data, docs or `.ai/knowledge/` you look up yourself (or

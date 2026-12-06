@@ -17,10 +17,10 @@ Catch structural drift while it is one pull request old: every new dependency is
 - Designing a new structure or writing an ADR: `architecture`.
 
 ## Procedure
-1. **Get the structural delta**: `ai-skills knowledge graph --since <base-ref>` (e.g. `main`) lists added/removed components, endpoints, tables and links (`depends_on`, `exposes`, `persists`, `maps_to`) with `file:line`. Without the CLI, read `git diff --stat <base>` and the changed files' imports, injections and routes.
+1. **Get the structural delta**: `ai-skills knowledge graph --since <base-ref>` (e.g. `main`) lists added/removed components, endpoints, tables and links (`depends_on`, `exposes`, `persists`, `maps_to`) with `file:line`. Then `ai-skills knowledge graph --hubs` and flag every change that touches a hub (most-connected node): wide reach, so it needs a closer look and tests on its dependents. Without the CLI, read `git diff --stat <base>` and the changed files' imports, injections and routes.
 2. **Load the rules**: ADRs (`docs/adr/`, `.ai/knowledge/decisions/`), recorded boundaries and conventions in `.ai/knowledge/architecture/`.
 3. **Classify every structural change**: expected (follows the rules), new but undocumented (needs a decision), or a violation (cite the rule and the `file:line` that breaks it). Typical violations: a layer skipped (controller -> repository), a module reaching into another's internals or tables, a new cycle, a new external dependency nobody decided on.
-4. **Explain the impact**: what the violation bypasses (e.g. business rules and permission checks in the service layer) and a concrete risk.
+4. **Explain the impact**: what the violation bypasses (e.g. business rules and permission checks in the service layer) and a concrete risk. Show the reach with `ai-skills knowledge graph --path <changed node> <endpoint or table>` (the chain of edges, each with `file:line`). Respect `WHY:` notes on the changed code: a change that contradicts one needs a decision, not silence.
 5. **Recommend**: fix the code to follow the rule, or record a new decision (ADR via `architecture`) if the rule should change. Never quietly accept drift.
 6. **Update knowledge** for intended changes (`knowledge-update`).
 

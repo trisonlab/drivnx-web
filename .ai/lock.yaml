@@ -1,7 +1,7 @@
 schema: ai-skill-os/lock/v1
-generated_at: '2026-12-05T08:13:03+00:00'
+generated_at: '2026-12-06T09:51:33+00:00'
 skill_os:
-  commit: 5ed4c7d55042e421cc252c6131832ece01600cbb
+  commit: e66393d0dbcad9fb03dea87bffb777ac8f60730f
 skills:
   acceptance-criteria:
     version: 1.1.0
@@ -31,8 +31,8 @@ skills:
     trust: trusted
     requested_by: manifest
   architecture:
-    version: 1.2.0
-    content_hash: sha256:239b47893785b91b976e45d949c1e7abdb2c4e26b750f4d8c51072eb49c39b8c
+    version: 1.3.0
+    content_hash: sha256:3e913d38108c17429a2aa64de7c97924064bab60b79df456d3c4ee02ef71a08e
     source:
       type: builtin
     provenance: merged
@@ -40,8 +40,8 @@ skills:
     trust: trusted
     requested_by: manifest
   architecture-diff:
-    version: 1.1.0
-    content_hash: sha256:d859d6dea254dfbc51ecb8683aa53b4a14de5b2d310e990b026a59dd5dc2089d
+    version: 1.2.0
+    content_hash: sha256:06962827c5d18c1311dab08ed2448587449cbafcacc0467be6b317c6b8af4f2c
     source:
       type: builtin
     provenance: inspired
@@ -49,8 +49,8 @@ skills:
     trust: trusted
     requested_by: manifest
   brainstorm:
-    version: 1.1.0
-    content_hash: sha256:68889f05e7b1b0d924d1f95f027ca0b5fe7d2feaeb70e0c716ad4c0e11b46abe
+    version: 1.2.0
+    content_hash: sha256:597b829377b86e55cce34223482050cddddba910f5bea7a14b640f7fa9e0edbe
     source:
       type: builtin
     provenance: merged
@@ -85,8 +85,8 @@ skills:
     trust: trusted
     requested_by: manifest
   code-review:
-    version: 1.1.0
-    content_hash: sha256:b557623831ddde924732b20b9afb973026bda58d193ce2e25d032500adfd1f57
+    version: 1.3.0
+    content_hash: sha256:8089ab6b950891de955410aea805cb13907dc18a246738010b53f6ec4080f8fa
     source:
       type: builtin
     provenance: merged
@@ -94,8 +94,8 @@ skills:
     trust: trusted
     requested_by: manifest
   database-engineer:
-    version: 1.1.0
-    content_hash: sha256:1c127e5225ed9d300955c8c5c3ed123ef7c42b5c422d4cbe2eecbf80e415c462
+    version: 1.2.0
+    content_hash: sha256:db68c2e46b4128464f4b2ac9c44b76081f42e3ad329bdaec16bc1a667c554e91
     source:
       type: builtin
     provenance: inspired
@@ -103,8 +103,8 @@ skills:
     trust: trusted
     requested_by: manifest
   debugging:
-    version: 1.2.0
-    content_hash: sha256:37010222638af994b512f4a7b965ae4e1c6331195b159363f9b0b7e0643ecb59
+    version: 1.3.0
+    content_hash: sha256:16ba8aaa84198016c1704d1c9a39059c5204cd853cd63a8a42a193254f4c35b3
     source:
       type: builtin
     provenance: merged
@@ -219,8 +219,8 @@ skills:
     trust: trusted
     requested_by: manifest
   knowledge-first:
-    version: 1.0.0
-    content_hash: sha256:f0c6159d000609f1067ee1865ff923fdcd07d723ab16ef7c951a7bb94d528724
+    version: 1.1.0
+    content_hash: sha256:21e814ec077d9ce6f94e13ba076836a67c078693e4ddb1399b65be2fb6adf906
     source:
       type: builtin
     provenance: original
@@ -237,8 +237,8 @@ skills:
     trust: trusted
     requested_by: manifest
   next-step:
-    version: 1.3.0
-    content_hash: sha256:f2d65fb333e7a05e23eb7aa3bc3b05290b23848e64280120aa2546f6c47868c6
+    version: 1.4.0
+    content_hash: sha256:ad23f92cd7ee27f95931b71bc4da9a40348d77eb318f69fac589e6fad4be55ae
     source:
       type: builtin
     provenance: original
@@ -268,8 +268,8 @@ skills:
     trust: trusted
     requested_by: manifest
   requirements:
-    version: 1.3.1
-    content_hash: sha256:c978404ac7238d02122330552d2593befa24e31b31dad67303ea5043e7fdd063
+    version: 1.4.0
+    content_hash: sha256:689349f8d82e467643bdc2dbba4dddaf9af74dd3e696673acd5f157db58be953
     source:
       type: builtin
     provenance: merged
@@ -286,8 +286,8 @@ skills:
     trust: trusted
     requested_by: manifest
   postgres:
-    version: 1.0.1
-    content_hash: sha256:40662266deaec238f09b468b4b20488d80821dee675850c0fc9be0a322512864
+    version: 1.1.0
+    content_hash: sha256:03e66b29ecf80f70301bcb261cd1f82f6516614831a1992b1f57b98c8d743a97
     source:
       type: builtin
     provenance: original
@@ -375,8 +375,8 @@ skills:
     trust: trusted
     requested_by: manifest
   simplicity-guard:
-    version: 1.1.0
-    content_hash: sha256:1ee74096b8d887543e080a3334b1e878b5771a79d18351f2cb1070be1a7c7880
+    version: 1.1.1
+    content_hash: sha256:b8c5e41de70516fe6b9cfad18264d76427c59fa2efb485f42ca37c3593bba249
     source:
       type: builtin
     provenance: merged
@@ -384,8 +384,8 @@ skills:
     trust: trusted
     requested_by: manifest
   subagent-development:
-    version: 1.1.0
-    content_hash: sha256:e9cb355241b0548ace8c198e7622d7c820a5db5fa6103d021549a0604ed57e3f
+    version: 1.2.0
+    content_hash: sha256:3d930721968c23037094f4a807fcc37ebe55738c1570ab12d22bfda82c0a2ca0
     source:
       type: builtin
     provenance: merged
@@ -393,8 +393,8 @@ skills:
     trust: trusted
     requested_by: manifest
   tdd:
-    version: 1.2.0
-    content_hash: sha256:b31de52143b49378bd1855b993730cb54507cdf2b7278a01f6f9a0dcb430281f
+    version: 1.3.0
+    content_hash: sha256:b555e62faa9adb1bd59bb25c69cca2fc56f79fde35887a47844413334fb270c9
     source:
       type: builtin
     provenance: merged
@@ -434,8 +434,8 @@ skills:
     requested_by: manifest
 agents:
   explorer:
-    version: 1.0.0
-    content_hash: sha256:118284eeb9baef8011ac724e1eebd3970a4fafbfd58d3e7c90e8831f6c2bbeb5
+    version: 1.1.0
+    content_hash: sha256:b9e475c83591ac0e8ff6d55658c369d81a4ecb2438b42a69d1ae65b6e4d2b35e
   knowledge-curator:
     version: 1.1.0
     content_hash: sha256:4a0435047c28a823c8b05002a3fc639f61d5521a7d22849130cc3ccd9ac0ff2d

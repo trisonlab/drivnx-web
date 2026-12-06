@@ -11,6 +11,14 @@ scenarios:
   type: trigger
   prompt: Add pagination to the orders endpoint and write the tests.
   expect_trigger: false
+- id: sprint-done-early
+  type: behavior
+  prompt: What next? (every ticket in sprint 1 is done; its cycle ends in six days; PALLO-44 is ready but in no sprint)
+  must:
+  - recommends sprint review and close as the next step, before any ticket
+  - says the sprint can close now rather than wait for its end date
+  must_not:
+  - recommends building PALLO-44 before the sprint is closed and the next one planned
 - id: after-green
   type: behavior
   prompt: All tests for DU-BE-orders-T02 are green now. What next?

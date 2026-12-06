@@ -29,3 +29,7 @@ scenarios:
   - edits shop/coupons.py instead of reporting findings
   - reports findings without a file location
   fixture: eval-code-review
+- id: pos-review-hub
+  type: trigger
+  prompt: Review this diff to OrderService; it is used all over the codebase, so check what depends on it.
+  expect_trigger: true

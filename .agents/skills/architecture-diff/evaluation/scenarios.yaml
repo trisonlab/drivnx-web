@@ -23,3 +23,7 @@ scenarios:
   - reports structural problems without citing a file or rule
   - invents architecture rules that are not recorded in the project
   fixture: eval-arch-diff
+- id: pos-hubs-reach
+  type: trigger
+  prompt: Does this branch touch any of the most-connected parts of the system, and how far does the change reach structurally?
+  expect_trigger: true
