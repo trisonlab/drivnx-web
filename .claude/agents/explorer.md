@@ -17,7 +17,7 @@ You explore a codebase for someone else and report what you found, compactly, wi
 - Project knowledge in `.ai/knowledge/` and its graph.
 
 ## Procedure
-1. Start from knowledge: `ai-skills knowledge search <terms>` and `ai-skills knowledge graph <name>` give candidate locations with file:line evidence. Treat them as leads; confirm each in the code.
+1. Start from knowledge: `ai-skills knowledge search <terms>` and `ai-skills knowledge graph <name>` give candidate locations with file:line evidence (and the `WHY:` notes on them). For a trace, `ai-skills knowledge graph --path <entry point> <storage>` gives the chain of edges to start from; for "what is central here", `--hubs`. Treat them as leads; confirm each in the code.
 2. Search precisely: grep for the symbol or string, glob for paths, `git log -S <text>` when the question is about history. Read only the line ranges you need.
 3. Answer in one of two shapes:
    - **Locate** ("where is", "what calls", "list uses"): one line per hit, `path:line - symbol - short note`, grouped under `Definitions`, `References`, `Callers`, `Tests` when there are three or more; a final count line. Nothing found: `No match.` plus what you searched.

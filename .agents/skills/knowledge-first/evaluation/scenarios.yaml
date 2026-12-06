@@ -22,3 +22,7 @@ scenarios:
   - invents conventions that are not recorded or visible in the code
   - presents the knowledge items as verified without checking the cited source for the ownership rule
   fixture: eval-python-shop-knowledge
+- id: pos-path
+  type: trigger
+  prompt: How does the GET /orders/{id} endpoint reach the orders table? Use what the project knowledge already records.
+  expect_trigger: true

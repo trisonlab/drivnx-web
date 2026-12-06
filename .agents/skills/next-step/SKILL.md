@@ -23,8 +23,13 @@ words to start it. It also teaches the skill set: the user learns the flow by be
 
 ## Procedure
 1. **Read the project state** (cheap first):
-   - Run `ai-skills next --json`: merge in progress, invalid items, uncommitted changes, ready/stale/draft tickets,
-     criteria in no ticket or with no test.
+   - Run `ai-skills next --json`: merge in progress, invalid items, uncommitted changes, a sprint whose tickets
+     are all done, ready/stale/draft tickets (while a sprint is open, only its own), criteria in no ticket or with
+     no test.
+   - If the instruction file lists a tracker with sprints (cycles), read the current cycle through its MCP server:
+     its end date and its items' states. The tracker can be ahead of the files (an item Done whose file still waits
+     in an open docs PR) and only it knows the end date. If the server is not connected, say the sprint check was
+     NOT RUN.
    - If the CLI is missing, read `.ai/knowledge/work/*.md` (`state`, `blocked_by`) and
      `.ai/knowledge/requirements/*.md` (`lifecycle`, `revision`), plus `git status`.
 2. **Read the skill map** `.ai/knowledge/index/skill-map.yaml`. Its stages, situations and `next` are the skills
@@ -36,7 +41,9 @@ words to start it. It also teaches the skill set: the user learns the flow by be
 4. **Place the work in a stage** with the ticket flow in
    [references/ticket-flow.md](references/ticket-flow.md): orient → shape → plan → build → check → ship. The first
    unmet gate wins. A blocker always comes first (merge in progress, failing build, invalid item, unclear
-   criterion).
+   criterion). Then the sprint: when every item of the current sprint is done, or its end date has passed, the
+   next step is `$sprint` review and close, before any ticket. A ready ticket outside an open sprint waits for
+   sprint planning; don't recommend building it.
 5. **Add what the gates don't name.** Check the ticket against "Steps the gates don't name" in the same file
    (`search-first` before new code, `api` for an endpoint, `performance` for a criterion with a limit,
    `architecture-diff` for a structural change, `documentation` before shipping, ...) and the convention skills
@@ -55,6 +62,7 @@ words to start it. It also teaches the skill set: the user learns the flow by be
 Keep it short. Say what was NOT checked (e.g. "CLI not available; read the ticket files instead").
 
 ## Failure modes
+- Recommending the next ticket while the sprint it should close is finished or past its end date.
 - Recommending from habit instead of state: a "ready" ticket with a draft spec is not ready.
 - Skipping a gate because the user is in a hurry: no `delivery` before `verification`, no code before the
   criteria are clear.

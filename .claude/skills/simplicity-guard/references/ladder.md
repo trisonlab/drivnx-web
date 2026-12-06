@@ -47,5 +47,5 @@ limit from the others: the goal is the least to *understand*.
 
 ## Deliberate shortcuts
 When you knowingly accept a ceiling, mark it where it lives with the ceiling and the upgrade path, so it is not
-forgotten: `# simplify: O(n^2) scan; index by customer id past ~10k rows`. Ponytail's own marker `ponytail:` is
-recognised too. `ai-skills knowledge discover` harvests both into `.ai/knowledge/issues/deliberate-shortcuts.md`.
+forgotten: `# simplify: O(n^2) scan; index by customer id past ~10k rows`. Ponytail's own markers, `shortcut:`
+(Ponytail 5) and `ponytail:` (older), are recognised too. `ai-skills knowledge discover` harvests all three into `.ai/knowledge/issues/deliberate-shortcuts.md`.

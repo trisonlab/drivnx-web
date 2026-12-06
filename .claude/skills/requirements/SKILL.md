@@ -30,7 +30,7 @@ Make sure the team builds the right thing. Output is a short requirements brief 
 6. **Mark scope**: in scope, out of scope, later.
 7. **Surface unknowns.** For every gap, either ask a question or record an explicit assumption labelled `ASSUMPTION`. Never fill a gap silently.
 8. **Check against reality.** Flag requirements that conflict with existing code, data, API contracts or recorded decisions, and cite the file/decision. When the sources disagree with each other (two people's notes, a doc and a ticket), each disagreement is a question for the user; never pick one side yourself and mention it afterwards.
-9. **Ask in rounds.** Ask the questions you can ask now - those that do not depend on another open answer - numbered, highest-impact first (at most ~5), each with your recommended answer so the user can just confirm. Look up facts yourself (code, config, knowledge); only decisions go to the user. After each round, ask the questions the answers unblocked. Stop when nothing is silently assumed; non-blocking ones go in the brief. Format and rules: [references/interview.md](references/interview.md).
+9. **Ask in rounds.** Ask the questions you can ask now - those that do not depend on another open answer - numbered, highest-impact first (at most ~5), each with your recommended answer, worded so that "yes" accepts it. Look up facts yourself (code, config, knowledge); only decisions go to the user. After each round, ask the questions the answers unblocked. Stop when nothing is silently assumed; non-blocking ones go in the brief. Format and rules: [references/interview.md](references/interview.md).
 
 ## Output
 ```markdown

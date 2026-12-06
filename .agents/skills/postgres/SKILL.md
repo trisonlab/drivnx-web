@@ -21,6 +21,9 @@ Applies on top of the core skills and the project's framework pack. The project'
 ## Migrations (production-safe)
 - One logical change per migration; never edit a migration that has run anywhere shared.
 - Expand -> migrate -> contract for renames and type changes: add the new column, backfill in batches, switch code, drop the old column in a later release.
+- No rewrite is not no lock: `alter table ... add column` takes an `ACCESS EXCLUSIVE` lock until the transaction ends, and waiting for it blocks every query queued behind it. Set `lock_timeout` (e.g. `set local lock_timeout = '2s'`) and retry, and keep the transaction to the DDL alone.
+- Postgres 11+ adds a column with a non-volatile default without rewriting the table; a volatile default (`clock_timestamp()`, `gen_random_uuid()`) rewrites it. `add column ... not null` with no default fails on a populated table (SQLSTATE 23502): add nullable, backfill, then enforce.
+- Backfills: one committed transaction per primary-key range, `update ... set new = old where id > $lo and id <= $hi and new is distinct from old` (copies the current value, skips already-equal and NULL pairs, safe to rerun at Read Committed); then `select count(*) ... where new is distinct from old` must be 0 before reads switch.
 - `create index concurrently` on large tables (outside a transaction). Adding `not null` or a foreign key to a big table: add as `not valid`, then `validate constraint` separately.
 - Assume old and new application versions run against the schema at the same time during deploys.
 

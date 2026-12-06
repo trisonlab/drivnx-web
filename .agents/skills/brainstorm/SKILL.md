@@ -19,7 +19,7 @@ Avoid locking in the first idea. Produce a small set of genuinely different opti
 - A bug: use `debugging`. An architecture document for a chosen design: use `architecture`.
 
 ## Procedure
-1. **Restate the problem** in one or two lines, and the goal it serves. If the goal is unclear, ask before generating options. Size it: a **feasibility question** ("can we...") needs a cheap probe and a recommendation; a **bounded change** to existing code needs a short design the user approves in chat; a **new system or cross-cutting change** needs a written design reviewed before planning. A request that is several independent systems gets split first; brainstorm the first piece.
+1. **Restate the problem** in one or two lines, and the goal it serves. Read what the request points at (code, knowledge, documents) first; never ask what they already answer. If you do not know *why* they want it, ask that first: one open question in their terms, with no options attached - their own words carry intent your options cannot. After that, ask only when the answer would change what gets built and nothing available answers it, one question at a time, saying what the answer would change; otherwise state your call and reason as a proposal they can correct. Size it: a **feasibility question** ("can we...") needs a cheap probe and a recommendation; a **bounded change** to existing code needs a short design the user approves in chat; a **new system or cross-cutting change** needs a written design reviewed before planning. A request that is several independent systems gets split first; brainstorm the first piece.
 2. **List the constraints you actually know** from the request, the codebase and `.ai/knowledge/` (stack, data volume, deadline, budget, team skills, compliance). Mark anything you assumed as an assumption.
 3. **Generate 3-5 options that differ in kind**, not variations of one idea. Always include the simplest thing that could work, and "do nothing / defer" when that is viable.
 4. **Compare them** on the same criteria: effort, risk, operating cost, reversibility, fit with the existing code and stack, and what each makes harder later. Say where a claim needs a spike or measurement to be trusted.
@@ -43,3 +43,4 @@ Avoid locking in the first idea. Produce a small set of genuinely different opti
 - Inventing constraints, numbers or library capabilities instead of marking them unknown.
 - Recommending the most sophisticated option by default; ignoring the existing stack.
 - Writing a plan or code before an option is chosen.
+- A questionnaire: asking what the codebase answers, several questions at once, or multiple-choice options before the purpose is known.
