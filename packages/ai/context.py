@@ -9,10 +9,24 @@ from typing import Any
 
 # The metrics of a column worth sending; the rest repeat these.
 _SKIPPED = frozenset({"average_length"})
+# Spike 4a: every model read `masked_patterns` as literal values or as hidden data. Sent under a name that says what
+# they are, with a key.
+_RENAMED = {"masked_patterns": "value_shapes"}
+SHAPES = "A value shape writes each letter of a value as A and each digit as 9, so `B-12` has the shape `A-99`."
+
+
+def _metric(metric: str) -> str:
+    return _RENAMED.get(metric, metric)
 
 
 def _observation_id(column: str | None, metric: str) -> str:
-    return f"obs:{column if column is not None else 'dataset'}.{metric}"
+    return f"obs:{column if column is not None else 'dataset'}.{_metric(metric)}"
+
+
+def _value(metric: str, value: Any) -> Any:
+    if metric == "masked_patterns":
+        return [{"shape": seen["pattern"], "count": seen["count"]} for seen in value]
+    return value
 
 
 def _observations(profile: dict, columns: set[str]) -> list[dict]:
@@ -21,8 +35,8 @@ def _observations(profile: dict, columns: set[str]) -> list[dict]:
         {
             "id": _observation_id(metric["column"], metric["metric"]),
             "about": "dataset" if metric["column"] is None else f"column:{metric['column']}",
-            "metric": metric["metric"],
-            "value": metric["value"],
+            "metric": _metric(metric["metric"]),
+            "value": _value(metric["metric"], metric["value"]),
             "scope": metric["scope"],
         }
         for metric in profile["metrics"]
@@ -64,7 +78,9 @@ def build_context(profile: dict, action: str, target: int | str, raw_values: boo
     context: dict[str, Any] = {
         "action": action,
         "target": aimed_at,
+        "value_shapes": SHAPES,
         "dataset": {
+            "id": "dataset",
             "name": profile["dataset"],
             "columns": [
                 {"id": f"column:{column['name']}", "name": column["name"], "type": column["type"]}
@@ -92,6 +108,7 @@ def build_context(profile: dict, action: str, target: int | str, raw_values: boo
 def item_ids(context: dict[str, Any]) -> set[str]:
     """Every ID an answer may cite."""
     return (
-        {column["id"] for column in context["dataset"]["columns"]}
+        {"dataset"}
+        | {column["id"] for column in context["dataset"]["columns"]}
         | {item["id"] for key in ("observations", "findings", "values") for item in context.get(key, [])}
     )
