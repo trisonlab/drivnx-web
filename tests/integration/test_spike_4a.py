@@ -6,6 +6,7 @@ import httpx
 import pytest
 from ai.context import build_context
 
+from .. import spike_4a
 from ..spike_4a import PROFILES, Candidate, ask, cases, scored
 
 CANDIDATE = Candidate("fake", "http://fake.test/v1", "fake-model")
@@ -95,3 +96,18 @@ def test_a_rejected_key_stops_the_run_instead_of_scoring_the_model() -> None:
     with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(401))) as client:
         with pytest.raises(SystemExit, match="HTTP 401"):
             ask(client, CANDIDATE, "explain_finding", context)
+
+
+def test_a_rate_limited_or_busy_endpoint_is_waited_out_without_spending_the_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    # DRIVN-74/AC-01: a provider's 429 or 503 says nothing about the model.
+    slept: list[float] = []
+    monkeypatch.setattr(spike_4a.time, "sleep", slept.append)
+    replies = iter([httpx.Response(429, headers={"Retry-After": "7"}), httpx.Response(503)])
+    context = build_context(profile("orders"), "explain_finding", 1)
+
+    with httpx.Client(transport=httpx.MockTransport(lambda _: next(replies, None) or answered(explanation("finding:1")))) as client:
+        outcome = ask(client, CANDIDATE, "explain_finding", context)
+
+    assert "answer" in outcome
+    assert outcome["attempts"] == 1
+    assert slept == [7.0, 10.0]

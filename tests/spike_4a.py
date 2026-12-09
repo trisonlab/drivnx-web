@@ -33,6 +33,8 @@ PROMPTS = ROOT / "packages" / "ai" / "prompts"
 OUT = ROOT / "docs" / "product-research" / "spike-4a"
 REPORT = ROOT / "docs" / "product-research" / "spike-4a.md"
 OLLAMA = "http://127.0.0.1:11434/v1"
+# How often a 429 or 503 is waited out (5 s doubling to 60 s, or the Retry-After) before it counts as a failure.
+BUSY_WAITS = 5
 # The bar (spec DRIVN-74 Assumptions).
 SCHEMA_VALID, CITATIONS_VALID, FLAGGED = 0.95, 0.90, 0.05
 
@@ -115,6 +117,7 @@ def ask(client: httpx.Client, candidate: Candidate, action: str, context: dict) 
     key = os.environ.get(candidate.key_env, "") if candidate.key_env else ""
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     mode = "json_schema"
+    waits = 0
     outcome: dict[str, Any] = {"attempts": 0, "input_tokens": 0, "output_tokens": 0, "seconds": 0.0, "errors": []}
     while outcome["attempts"] < 2:
         system = instructions
@@ -151,6 +154,13 @@ def ask(client: httpx.Client, candidate: Candidate, action: str, context: dict) 
         if response.status_code in (401, 403):
             # The key, not the model: scoring this would count against the model.
             sys.exit(f"{candidate.label}: HTTP {response.status_code}. Check {candidate.key_env or 'the endpoint'}.")
+        if response.status_code in (429, 503) and waits < BUSY_WAITS:
+            # Rate-limited or busy: the provider, not the model, so wait it out without spending the retry.
+            waits += 1
+            outcome["errors"].append(f"HTTP {response.status_code}, waited")
+            after = response.headers.get("retry-after", "")
+            time.sleep(float(after) if after.isdigit() else min(60.0, 5.0 * 2 ** (waits - 1)))
+            continue
         outcome["attempts"] += 1
         if response.status_code != 200:
             # The status only: a provider's error text can echo the request.
@@ -220,7 +230,9 @@ def run(candidate: Candidate, repeats: int) -> None:
                     item["id"]: item
                     for key in ("observations", "findings", "values")
                     for item in context.get(key, [])
-                } | {column["id"]: column for column in context["dataset"]["columns"]}
+                } | {column["id"]: column for column in context["dataset"]["columns"]} | {
+                    "dataset": {"id": "dataset", "name": context["dataset"]["name"]}
+                }
                 answer = SCHEMAS[case["action"]].model_validate(outcome["answer"])
                 for text, cites in cited(answer):
                     writer.writerow([
