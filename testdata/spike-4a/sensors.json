@@ -1,0 +1,328 @@
+{
+ "dataset": "sensors",
+ "mode": "full",
+ "columns": [
+  {
+   "name": "reading_at",
+   "type": "timestamp"
+  },
+  {
+   "name": "site",
+   "type": "string"
+  },
+  {
+   "name": "temperature_c",
+   "type": "number"
+  },
+  {
+   "name": "humidity_pct",
+   "type": "integer"
+  }
+ ],
+ "metrics": [
+  {
+   "column": null,
+   "metric": "rows_read",
+   "value": 1200,
+   "scope": "full"
+  },
+  {
+   "column": null,
+   "metric": "duplicate_rows",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "reading_at",
+   "metric": "missing_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "reading_at",
+   "metric": "missing_percent",
+   "value": 0.0,
+   "scope": "full"
+  },
+  {
+   "column": "reading_at",
+   "metric": "distinct_count",
+   "value": 1200,
+   "scope": "full"
+  },
+  {
+   "column": "reading_at",
+   "metric": "distinct_percent",
+   "value": 100.0,
+   "scope": "full"
+  },
+  {
+   "column": "reading_at",
+   "metric": "not_fitting_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "reading_at",
+   "metric": "shortest_length",
+   "value": 19,
+   "scope": "full"
+  },
+  {
+   "column": "reading_at",
+   "metric": "longest_length",
+   "value": 19,
+   "scope": "full"
+  },
+  {
+   "column": "reading_at",
+   "metric": "average_length",
+   "value": 19.0,
+   "scope": "full"
+  },
+  {
+   "column": "reading_at",
+   "metric": "masked_patterns",
+   "value": [
+    {
+     "pattern": "9999-99-99 99:99:99",
+     "count": 1200,
+     "cut": false
+    }
+   ],
+   "scope": "full"
+  },
+  {
+   "column": "site",
+   "metric": "missing_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "site",
+   "metric": "missing_percent",
+   "value": 0.0,
+   "scope": "full"
+  },
+  {
+   "column": "site",
+   "metric": "distinct_count",
+   "value": 1,
+   "scope": "full"
+  },
+  {
+   "column": "site",
+   "metric": "distinct_percent",
+   "value": 0.08,
+   "scope": "full"
+  },
+  {
+   "column": "site",
+   "metric": "not_fitting_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "site",
+   "metric": "shortest_length",
+   "value": 7,
+   "scope": "full"
+  },
+  {
+   "column": "site",
+   "metric": "longest_length",
+   "value": 7,
+   "scope": "full"
+  },
+  {
+   "column": "site",
+   "metric": "average_length",
+   "value": 7.0,
+   "scope": "full"
+  },
+  {
+   "column": "site",
+   "metric": "masked_patterns",
+   "value": [
+    {
+     "pattern": "AAAAA-9",
+     "count": 1200,
+     "cut": false
+    }
+   ],
+   "scope": "full"
+  },
+  {
+   "column": "temperature_c",
+   "metric": "missing_count",
+   "value": 120,
+   "scope": "full"
+  },
+  {
+   "column": "temperature_c",
+   "metric": "missing_percent",
+   "value": 10.0,
+   "scope": "full"
+  },
+  {
+   "column": "temperature_c",
+   "metric": "distinct_count",
+   "value": 112,
+   "scope": "full"
+  },
+  {
+   "column": "temperature_c",
+   "metric": "distinct_percent",
+   "value": 10.37,
+   "scope": "full"
+  },
+  {
+   "column": "temperature_c",
+   "metric": "not_fitting_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "temperature_c",
+   "metric": "shortest_length",
+   "value": 4,
+   "scope": "full"
+  },
+  {
+   "column": "temperature_c",
+   "metric": "longest_length",
+   "value": 4,
+   "scope": "full"
+  },
+  {
+   "column": "temperature_c",
+   "metric": "average_length",
+   "value": 4.0,
+   "scope": "full"
+  },
+  {
+   "column": "temperature_c",
+   "metric": "masked_patterns",
+   "value": [
+    {
+     "pattern": "99.9",
+     "count": 1080,
+     "cut": false
+    }
+   ],
+   "scope": "full"
+  },
+  {
+   "column": "humidity_pct",
+   "metric": "missing_count",
+   "value": 831,
+   "scope": "full"
+  },
+  {
+   "column": "humidity_pct",
+   "metric": "missing_percent",
+   "value": 69.25,
+   "scope": "full"
+  },
+  {
+   "column": "humidity_pct",
+   "metric": "distinct_count",
+   "value": 31,
+   "scope": "full"
+  },
+  {
+   "column": "humidity_pct",
+   "metric": "distinct_percent",
+   "value": 8.4,
+   "scope": "full"
+  },
+  {
+   "column": "humidity_pct",
+   "metric": "not_fitting_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "humidity_pct",
+   "metric": "shortest_length",
+   "value": 2,
+   "scope": "full"
+  },
+  {
+   "column": "humidity_pct",
+   "metric": "longest_length",
+   "value": 2,
+   "scope": "full"
+  },
+  {
+   "column": "humidity_pct",
+   "metric": "average_length",
+   "value": 2.0,
+   "scope": "full"
+  },
+  {
+   "column": "humidity_pct",
+   "metric": "masked_patterns",
+   "value": [
+    {
+     "pattern": "99",
+     "count": 369,
+     "cut": false
+    }
+   ],
+   "scope": "full"
+  }
+ ],
+ "findings": [
+  {
+   "kind": "missing_values",
+   "interpretation": "Significant missing values",
+   "why_it_matters": "Counts and averages from this column may leave out a large part of the data.",
+   "recommended_action": "Find out why values are missing, and whether this column should always have one.",
+   "evidence": [
+    {
+     "column": "humidity_pct",
+     "metric": "missing_count",
+     "value": 831
+    },
+    {
+     "column": "humidity_pct",
+     "metric": "missing_percent",
+     "value": 69.25
+    }
+   ]
+  },
+  {
+   "kind": "possible_identifier",
+   "interpretation": "Possible identifier",
+   "why_it_matters": "It may be the key that tells each row apart.",
+   "recommended_action": "Confirm whether this column identifies each row.",
+   "evidence": [
+    {
+     "column": "reading_at",
+     "metric": "distinct_count",
+     "value": 1200
+    },
+    {
+     "column": "reading_at",
+     "metric": "distinct_percent",
+     "value": 100.0
+    }
+   ]
+  },
+  {
+   "kind": "single_value",
+   "interpretation": "Single-value column",
+   "why_it_matters": "A column with one value tells rows apart by nothing, and may be left from a filter.",
+   "recommended_action": "Check whether the column is needed, or whether the data was filtered.",
+   "evidence": [
+    {
+     "column": "site",
+     "metric": "distinct_count",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "not_fitting": {}
+}
