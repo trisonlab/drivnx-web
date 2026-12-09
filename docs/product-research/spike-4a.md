@@ -20,7 +20,7 @@ Prompts: explain_finding v3, explain_column v3. Profiles: customers, orders, sen
   llama-server) is still supported but is a custom entry, labelled "Not evaluated by DrivnX". A test holds the presets
   to this table.
 - **Locked prompts:** `explain_finding` v3 and `explain_column` v3, with their hashes in
-  `packages/ai/prompts/lock.json`. A test fails on any wording change until `prompt_version` and the lock are bumped.
+  `packages/ai/prompt_lock.py`. A test fails on any wording change until `prompt_version` and the lock are bumped.
 
 ## Every run, by prompt version
 

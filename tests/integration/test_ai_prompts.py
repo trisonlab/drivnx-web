@@ -1,11 +1,11 @@
 """The prompts locked by spike 4a and the presets written from its report (DRIVN-75, DRIVN-74/AC-01)."""
 
 import hashlib
-import json
 from pathlib import Path
 
 import pytest
 from ai.presets import PRESETS
+from ai.prompt_lock import PROMPT_LOCK
 
 ROOT = Path(__file__).resolve().parents[2]
 PROMPTS = ROOT / "packages" / "ai" / "prompts"
@@ -20,12 +20,12 @@ def front_matter_version(text: str) -> int:
 @pytest.mark.parametrize("action", ["explain_finding", "explain_column"])
 def test_a_prompt_matches_its_locked_version_and_hash(action: str) -> None:
     # DRIVN-74/AC-01: any wording change must bump prompt_version and the lock together.
-    lock = json.loads((PROMPTS / "lock.json").read_text(encoding="utf-8"))
+    lock = PROMPT_LOCK
     text = (PROMPTS / f"{action}.md").read_bytes()
 
     assert front_matter_version(text.decode("utf-8")) == lock[action]["prompt_version"]
     assert hashlib.sha256(text).hexdigest() == lock[action]["sha256"], (
-        f"{action}.md changed: bump its prompt_version and update packages/ai/prompts/lock.json"
+        f"{action}.md changed: bump its prompt_version and update packages/ai/prompt_lock.py"
     )
 
 

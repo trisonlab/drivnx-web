@@ -3,8 +3,8 @@ candidate model is asked about the same profiles.
 
     uv run --frozen python -m tests.spike_4a_profiles
 
-writes `testdata/spike-4a/<dataset>.json`. The datasets are made up and seeded, so a rerun writes the same profiles,
-apart from IDs and times. Nothing here calls a model.
+writes `testdata/spike-4a/<dataset>.json`. The datasets are made up and seeded, so a rerun writes the same profiles
+byte for byte. Nothing here calls a model.
 """
 
 import csv
@@ -137,8 +137,8 @@ def profiled(client: TestClient, path: Path) -> dict:
     }
 
 
-def main() -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
+def main(out: Path = OUT) -> None:
+    out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         ui = root / "ui"
@@ -157,7 +157,7 @@ def main() -> None:
                 with path.open("w", encoding="utf-8", newline="") as file:
                     csv.writer(file).writerows([header, *body])
                 profile = profiled(client, path)
-                (OUT / f"{name}.json").write_text(json.dumps(profile, indent=1) + "\n", encoding="utf-8")
+                (out / f"{name}.json").write_text(json.dumps(profile, indent=1) + "\n", encoding="utf-8")
                 print(name, [finding["kind"] for finding in profile["findings"]], sorted(profile["not_fitting"]))
         finally:
             workspace.close()
