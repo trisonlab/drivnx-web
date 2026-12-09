@@ -6,11 +6,11 @@ kind: feature
 title: "AI on the Profile screen: consent-gated explanations for profiling results"
 summary: "Add optional AI through one OpenAI-compatible provider layer, for a local model or the user's own API key, so a user can ask for a cited, plain-language explanation of a finding or a column on any profiled source, always after seeing exactly what will be sent. AI output is shown, never saved."
 owner: drivnx-web
-lifecycle: draft
+lifecycle: approved
 revision: 3
-approved_revision: null
-approval_evidence: null
-updated: "2026-12-05"
+approved_revision: 3
+approval_evidence: "user approved revision 3 as written in chat, 2026-12-08, after drivnx-web#64 merged it with the AI ADRs renumbered 0014-0016"
+updated: "2026-12-08"
 related: [DRIVN-9, DRIVN-8, DRIVN-45, DRIVN-60]
 status: CONFIRMED
 ---
@@ -299,4 +299,5 @@ None blocks approval.
   0014–0016, the API key in ADR 0008's store, Plane keys); not approved.
 - Revision 3: Team feedback in Pumble #meetings, accepted by the user in chat, 2026-12-05. One OpenAI-compatible layer
   instead of Anthropic only, with presets and custom endpoints; local AI first-class with Phi-4-mini and Qwen3; spike 4
-  split, with 4a first; scope trimmed to Explain finding and Explain column, for every profiled source. Not approved.
+  split, with 4a first; scope trimmed to Explain finding and Explain column, for every profiled source. Approved by
+  the user in chat, 2026-12-08.
