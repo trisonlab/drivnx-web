@@ -12,7 +12,10 @@ _SKIPPED = frozenset({"average_length"})
 # Spike 4a: every model read `masked_patterns` as literal values or as hidden data. Sent under a name that says what
 # they are, with a key.
 _RENAMED = {"masked_patterns": "value_shapes"}
-SHAPES = "A value shape writes each letter of a value as A and each digit as 9, so `B-12` has the shape `A-99`."
+SHAPES = (
+    "A value shape writes each letter of a value, of either case, as A and each digit as 9, so `B-12` has the shape "
+    "`A-99`."
+)
 
 
 def _metric(metric: str) -> str:
