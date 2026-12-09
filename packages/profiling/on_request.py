@@ -7,7 +7,7 @@ from decimal import ROUND_FLOOR, Decimal, localcontext
 
 import duckdb
 
-from profiling.first_rows import FIRST_ROWS, FITS, _cells
+from profiling.first_rows import FIRST_ROWS, FITS, _cells, fits_sql
 
 FREQUENT_VALUES = 10
 HISTOGRAM_BUCKETS = 10
@@ -72,6 +72,9 @@ class ColumnValues:
     mean: str | None
     median: str | None
     standard_deviation: str | None
+    # The most frequent values that don't fit the column's type, as the profile counts them
+    # (DRIVN-74 AC-16), or None where the profile doesn't count them.
+    not_fitting: tuple[Frequent, ...] | None
 
 
 def values_for(
@@ -82,6 +85,7 @@ def values_for(
     formats: Mapping[str, str],
     every_row: bool,
     blank_is_missing: bool = True,
+    count_not_fitting: bool = True,
 ) -> ColumnValues:
     """A column's range, most frequent values and, by its type, histogram and statistics, on the
     table's first rows or every row. The table's columns are named by position, as `measure_rows`
@@ -146,6 +150,16 @@ def values_for(
         GROUP BY cell ORDER BY found DESC, cell LIMIT {FREQUENT_VALUES}
         """
     ).fetchall()
+    fits, fit_parameters = fits_sql(column_type, formats)
+    not_fitting = connection.execute(
+        f"""
+        {_cells(f"c{position}", table, every_row, blank_is_missing)}
+        SELECT cell, count(*) AS found FROM cells
+        WHERE cell IS NOT NULL AND NOT coalesce({fits}, FALSE)
+        GROUP BY cell ORDER BY found DESC, cell LIMIT {FREQUENT_VALUES}
+        """,
+        fit_parameters,
+    ).fetchall() if count_not_fitting else None
     return ColumnValues(
         rows_read,
         every_row or loaded <= FIRST_ROWS,
@@ -171,6 +185,9 @@ def values_for(
         None if mean is None else str(mean),
         _middle(median, places) if places is not None else None if median is None else str(median),
         None if deviation is None else str(deviation),
+        None
+        if not_fitting is None
+        else tuple(Frequent(value, count) for value, count in not_fitting),
     )
 
 

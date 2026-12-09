@@ -459,6 +459,71 @@ def not_fitting(counts: Mapping[str, int], column_type: str) -> int:
     return sum(counts.values()) - counts.get(column_type, 0)
 
 
+def not_fitting_values(
+    connection: duckdb.DuckDBPyConnection,
+    path: Path,
+    sheet: str,
+    layout: SheetLayout,
+    position: int,
+    column_type: str,
+    rows: int | None,
+    limit: int,
+) -> list[tuple[str, int]]:
+    """A column's `limit` most frequent cells that don't fit `column_type`, by kind as `not_fitting` counts them, with
+    their counts, ties in order (DRIVN-74 AC-16, ADR 0012). Its first `rows` below the header, as `load_sheet_rows`
+    reads them, or every row with `None`. Each reads as its own kind, so a plain number in a date column is the
+    number, not a date. Nothing is kept once this returns."""
+    if column_type == "string":
+        return []
+    left, top, _, bottom = _bounds(layout.range)
+    first_data = top + 1 if layout.has_header else top
+    last = bottom if rows is None else min(bottom, first_data + rows - 1)
+    wanted = left + position
+    # shortcut: every distinct cell that doesn't fit is held until counted; move the count into DuckDB if a sheet's
+    # columns of mostly other kinds turn out too large for memory.
+    found: dict[tuple[str, str], int] = {}
+    with _opened(path) as archive:
+        parts = _parts(archive, sheet)
+        styles = _style_kinds(archive, parts.styles)
+        booleans, _ = _shared_strings(archive, parts.strings, set())
+        for number, cells in _rows(archive, parts.sheet):
+            if number > last:
+                break
+            if number < first_data:
+                continue
+            for column, cell in cells:
+                if column != wanted:
+                    continue
+                kind = _kind(cell, styles, booleans)
+                if kind is not None and kind != column_type:
+                    # A shared string by its position until the text of those found is read, below.
+                    key = (kind, f"s{_stored(cell).strip()}" if cell.get("t") == "s" else f"v{_text(cell)}")
+                    found[key] = found.get(key, 0) + 1
+        positions = {int(written[1:]) for _, written in found if written[0] == "s" and written[1:].isdecimal()}
+        _, strings = _shared_strings(archive, parts.strings, positions, find_booleans=False)
+    if not found:
+        return []
+    kinds, cells_found, counts = [], [], []
+    for (kind, written), count in found.items():
+        kinds.append(kind)
+        cells_found.append(strings.get(int(written[1:]), "") if written[0] == "s" else written[1:])
+        counts.append(count)
+    shown = " ".join(
+        f"WHEN '{kind}' THEN {_converted('cell', kind, layout.date1904)}"
+        for kind in ("date", "time", "timestamp", "boolean")
+    )
+    return connection.execute(
+        f"""
+        SELECT shown, sum(found)::BIGINT AS found FROM (
+            SELECT CASE kind {shown} ELSE cell END AS shown, found
+            FROM (SELECT unnest(?::VARCHAR[]) AS kind, unnest(?::VARCHAR[]) AS cell, unnest(?::BIGINT[]) AS found)
+        )
+        GROUP BY shown ORDER BY found DESC, shown LIMIT {int(limit)}
+        """,
+        [kinds, cells_found, counts],
+    ).fetchall()
+
+
 def _typed(counts: dict[str, int]) -> tuple[str, str, int]:
     """A column's kind, type and cells not fitting it, from its cells counted by kind (ADR 0012)."""
     if not counts:
