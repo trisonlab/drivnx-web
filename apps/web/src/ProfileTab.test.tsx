@@ -1038,6 +1038,7 @@ const cityValues = {
   mean: null,
   median: null,
   standard_deviation: null,
+  not_fitting: [],
 };
 
 function valuesRequests(): string[] {
@@ -1075,6 +1076,43 @@ test("a column's values show on request, labelled with the part of the file and 
     `${"L".repeat(1000)} … cut at 1,000 characters2`,
   ]);
   expect(within(shown).queryByRole("table", { name: "Histogram" })).not.toBeInTheDocument();
+});
+
+test("a column's values that don't fit its type show with their counts", async () => {
+  // DRIVN-74/AC-16
+  runs = [run()];
+  onValues = () =>
+    Response.json({
+      ...cityValues,
+      not_fitting: [
+        { value: cell("n/a"), count: 12 },
+        { value: cell("45000"), count: 1 },
+      ],
+    });
+  renderApp();
+
+  await showValuesOf("city");
+
+  const shown = await valuesSection();
+  const notFitting = within(shown).getByRole("table", { name: "Values that don't fit the column's type" });
+  expect(within(notFitting).getAllByRole("row").map((row) => row.textContent)).toEqual([
+    "ValueCount",
+    "n/a12",
+    "450001",
+  ]);
+});
+
+test("no table of values that don't fit shows when there are none, or the run counts none", async () => {
+  // DRIVN-74/AC-16: a typed file's or a database's values always fit.
+  runs = [run()];
+  onValues = () => Response.json({ ...cityValues, not_fitting: null });
+  renderApp();
+
+  await showValuesOf("city");
+
+  const shown = await valuesSection();
+  expect(within(shown).getByRole("table", { name: "Most frequent values" })).toBeInTheDocument();
+  expect(within(shown).queryByRole("table", { name: /don't fit/ })).not.toBeInTheDocument();
 });
 
 test("a number column's values show its histogram and statistics, from the first rows", async () => {

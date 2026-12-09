@@ -133,6 +133,8 @@ def test_a_columns_values_are_read_from_the_database_labelled_with_how_and_when(
         {"value": cell("Oslo"), "count": 2},
         {"value": cell("Bergen"), "count": 1},
     ]
+    # DRIVN-74/AC-16: a database's values always fit their type, so the profile counts none that don't.
+    assert found["not_fitting"] is None
 
 
 def test_a_page_sampled_objects_values_are_from_the_pages_its_runs_seed_picks(

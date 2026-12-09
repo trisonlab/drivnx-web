@@ -512,3 +512,43 @@ def test_a_run_from_before_a_sheet_was_corrected_is_listed_with_its_earlier_sett
     assert (listed["id"], listed["current_settings"]) == (run["id"], False)
     assert [(found["name"], found["out_of_date"]) for found in opened["objects"]] == [("Orders", True)]
     assert read_by_sheet(opened) == {"Orders": (2, "full")}
+
+
+def test_a_sheets_values_that_dont_fit_are_those_the_profile_counts_as_written(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # DRIVN-74/AC-16, ADR 0012 decision 3: `n/a` in a number column, and in a date column the plain number 45000,
+    # which converted by the column's type would read as a date. Each is shown as the sheet holds it.
+    dates = "".join(f'<row r="{n}"><c r="A{n}" s="1"><v>{46340 + n}</v></c></row>' for n in (2, 3, 4))
+    path = workbook(
+        tmp_path / "sales.xlsx",
+        [("Orders", "worksheet", None), ("Days", "worksheet", None)],
+        content={
+            "Orders": ORDERS,
+            "Days": '<dimension ref="A1:A6"/><sheetData>'
+            '<row r="1"><c r="A1" t="inlineStr"><is><t>ordered</t></is></c></row>'
+            f'{dates}<row r="5"><c r="A5"><v>45000</v></c></row>'
+            '<row r="6"><c r="A6" t="s"><v>0</v></c></row></sheetData>',
+        },
+        formats=[14],
+        strings=["soon"],
+    )
+    source = connect(client, path)
+    response = client.put(
+        f"/api/sources/{source['id']}/sheets",
+        json={"sheet_ids": [sheet_id(source, "Orders"), sheet_id(source, "Days")]},
+    )
+    assert response.status_code == 200, response.text
+    run = finished(client, start(client, source))
+
+    amounts, ids, days = (values(client, run, sheet, column) for sheet, column in [
+        ("Orders", "Amount"), ("Orders", "id"), ("Days", "ordered")
+    ])
+
+    assert amounts.json()["not_fitting"] == [{"value": {"value": "n/a", "cut": False}, "count": 1}]
+    assert ids.json()["not_fitting"] == []
+    assert days.json()["not_fitting"] == [
+        {"value": {"value": "45000", "cut": False}, "count": 1},
+        {"value": {"value": "soon", "cut": False}, "count": 1},
+    ]
+    assert metric(run, "Days", "ordered", "not_fitting_count") == 2

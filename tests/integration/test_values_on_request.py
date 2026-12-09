@@ -128,7 +128,7 @@ def test_a_column_with_no_values_has_none_to_give(tmp_path: Path) -> None:
     # DRIVN-9/AC-30: blanks are missing values, as in the profile.
     found = values(tmp_path, "id,note\n1,\n2,  \n", "number", position=1)
 
-    assert found == ColumnValues(2, True, None, None, (), None, None, None, None)
+    assert found == ColumnValues(2, True, None, None, (), None, None, None, None, ())
 
 
 def test_values_after_a_fast_profile_come_from_the_first_rows_only(tmp_path: Path) -> None:
@@ -190,3 +190,34 @@ def test_dates_that_arent_finite_take_no_part_in_the_range_or_histogram(
     assert found.maximum is not None and found.maximum.startswith("2024-03-04")
     assert found.histogram is not None
     assert sum(bucket.count for bucket in found.histogram) == 2
+
+
+def test_a_columns_values_that_dont_fit_its_type_are_the_10_most_frequent_with_counts(
+    tmp_path: Path,
+) -> None:
+    # DRIVN-74/AC-16: as the profile counts them, ties in order.
+    cells = ["1", "2", "n/a", "n/a", "n/a", "", "1.5", *[f"x{number:02d}" for number in range(12)]]
+
+    found = values(tmp_path, column("amount", *cells), "integer")
+
+    assert found.not_fitting == (
+        Frequent("n/a", 3),
+        Frequent("1.5", 1),
+        *(Frequent(f"x{number:02d}", 1) for number in range(8)),
+    )
+
+
+def test_a_column_whose_values_all_fit_has_none_that_dont(tmp_path: Path) -> None:
+    # DRIVN-74/AC-16: text always fits.
+    assert values(tmp_path, column("amount", "1", "2"), "integer").not_fitting == ()
+    assert values(tmp_path, column("city", "Oslo", "1"), "string").not_fitting == ()
+
+
+def test_a_date_fits_as_the_file_writes_its_dates(tmp_path: Path) -> None:
+    # DRIVN-74/AC-16: a date in the format sniffed, here from the first column, fits, as it does
+    # for the profile.
+    text = "joined,due\n25/03/2024,25/03/2024\n26/03/2024,soon\n27/03/2024,2024-03-28\n"
+
+    found = values(tmp_path, text, "date", position=1)
+
+    assert found.not_fitting == (Frequent("soon", 1),)

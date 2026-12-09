@@ -42,6 +42,7 @@ from connectors.excel import (
     load_excel,
     load_sheet_rows,
     not_fitting,
+    not_fitting_values,
     sheet_layout,
 )
 from connectors.parquet_files import load_rows as load_parquet_rows
@@ -62,7 +63,7 @@ from connectors.postgres import (
 from domain.trust import Actor
 from profiling.findings import DraftFinding, findings_for
 from profiling.first_rows import FIRST_ROWS, MeasuredRows, measure_rows
-from profiling.on_request import ColumnValues, values_for
+from profiling.on_request import FREQUENT_VALUES, ColumnValues, Frequent, values_for
 
 ROWS_TABLE = "loaded_rows"
 VALUES_TABLE = "rows_asked_for"
@@ -1226,6 +1227,8 @@ def parquet_values_of(
             every_row=True,
             # A typed column's empty text is a value, as in a run.
             blank_is_missing=False,
+            # Its values all fit their type, so a run counts none that don't (DRIVN-74 AC-16).
+            count_not_fitting=False,
         )
 
 
@@ -1254,7 +1257,23 @@ def sheet_values_of(
         whole = load_sheet_rows(
             connection, source.path, sheet.name, layout, types, VALUES_TABLE, None if every_row else FIRST_ROWS
         )
-        return values_for(connection, VALUES_TABLE, position, types[position], {}, every_row=True), whole
+        found = values_for(
+            connection, VALUES_TABLE, position, types[position], {}, every_row=True, count_not_fitting=False
+        )
+        # By what each cell is, as a run counts them, not from the converted text (DRIVN-74 AC-16, ADR 0012).
+        not_fitting = not_fitting_values(
+            connection,
+            source.path,
+            sheet.name,
+            layout,
+            position,
+            types[position],
+            None if every_row else FIRST_ROWS,
+            FREQUENT_VALUES,
+        )
+        return dataclasses.replace(
+            found, not_fitting=tuple(Frequent(value, count) for value, count in not_fitting)
+        ), whole
 
 
 def object_values_of(
@@ -1314,8 +1333,16 @@ def object_values_of(
                 # As `_measure_loaded` measured the run's rows: the first rows of an object larger
                 # than its estimate, and only NULL as missing.
                 every_row = method != "first_rows"
+                # A database's values all fit their type, so a run counts none that don't (DRIVN-74 AC-16).
                 return method, values_for(
-                    connection, VALUES_TABLE, position, column_type, {}, every_row, False
+                    connection,
+                    VALUES_TABLE,
+                    position,
+                    column_type,
+                    {},
+                    every_row,
+                    False,
+                    count_not_fitting=False,
                 )
 
             if mode == "fast":

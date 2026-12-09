@@ -5,6 +5,7 @@ import tracemalloc
 import zipfile
 from pathlib import Path
 
+import duckdb
 import pytest
 from connectors.excel import (
     NotAWorkbook,
@@ -12,6 +13,7 @@ from connectors.excel import (
     SheetUnreadable,
     TooLargeToUnpack,
     WalkStopped,
+    not_fitting_values,
     read_sheet_page,
     sheet_layout,
 )
@@ -724,3 +726,56 @@ def test_a_cell_whose_saved_value_is_empty_text_is_empty(tmp_path: Path, empty: 
     )
 
     assert sheet_layout(path, "Data").columns == (SheetColumn("amount", "number", "number", 0),)
+
+
+def test_a_columns_cells_that_dont_fit_its_type_are_counted_as_the_sheet_holds_them(tmp_path: Path) -> None:
+    # DRIVN-74/AC-16, ADR 0012 decision 3: in a date column, a plain number, text in the cell and in shared strings,
+    # a boolean and a date and time don't fit. Each reads as what it is: the number as written, not as a date.
+    path = sheet(
+        tmp_path / "days.xlsx",
+        rows(
+            [text("A1", "ordered")],
+            [cell("A2", 46341, style=1)],
+            [cell("A3", 46342, style=1)],
+            [cell("A4", 46343, style=1)],
+            [cell("A5", 46344, style=1)],
+            [cell("A6", 45000)],
+            [text("A7", "soon")],
+            [cell("A8", 0, kind="s")],
+            [cell("A9", 1, kind="b")],
+            [cell("A10", 46341.5, style=2)],
+            [cell("A11", 45000)],
+        ),
+        dimension="A1:A11",
+        formats=[14, 22],
+        strings=["soon"],
+    )
+    layout = sheet_layout(path, "Data")
+    assert layout.columns[0].column_type == "date"
+
+    with duckdb.connect() as connection:
+        found = not_fitting_values(connection, path, "Data", layout, 0, "date", None, 10)
+
+    assert found == [("45000", 2), ("soon", 2), ("2026-11-15 12:00:00", 1), ("true", 1)]
+    assert sum(count for _, count in found) == layout.columns[0].not_fitting
+
+
+def test_only_the_rows_asked_for_and_the_10_most_frequent_are_given(tmp_path: Path) -> None:
+    # DRIVN-74/AC-16: a fast run's first rows; text always fits.
+    path = sheet(
+        tmp_path / "codes.xlsx",
+        rows([text("A1", "n")], *([cell(f"A{n}", n)] for n in range(2, 6)), *(
+            [text(f"A{n}", f"x{n:02d}")] for n in range(6, 20)
+        )),
+        dimension="A1:A19",
+    )
+    layout = sheet_layout(path, "Data")
+
+    with duckdb.connect() as connection:
+        first = not_fitting_values(connection, path, "Data", layout, 0, "number", 6, 10)
+        every = not_fitting_values(connection, path, "Data", layout, 0, "number", None, 10)
+        text_column = not_fitting_values(connection, path, "Data", layout, 0, "string", None, 10)
+
+    assert first == [("x06", 1), ("x07", 1)]
+    assert every == [(f"x{n:02d}", 1) for n in range(6, 16)]
+    assert text_column == []

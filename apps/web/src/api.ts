@@ -544,6 +544,9 @@ export type ColumnValues = {
   mean: Cell | null;
   median: Cell | null;
   standard_deviation: Cell | null;
+  // The most frequent values that don't fit the column's type, or null where the run counts none, as for a typed
+  // file or a database (DRIVN-74 AC-16).
+  not_fitting: { value: Cell; count: number }[] | null;
 };
 
 /** Computed now from the file, or a database run's object `of`, and never saved (ADR 0004).

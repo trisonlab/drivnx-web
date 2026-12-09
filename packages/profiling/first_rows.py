@@ -128,6 +128,18 @@ def _masked_patterns(
     return tuple(MaskedPattern(pattern, found, cut) for pattern, cut, found in rows)
 
 
+def fits_sql(column_type: str, formats: Mapping[str, str]) -> tuple[str, list[str]]:
+    """Whether `cell` fits a column's type, as SQL, and its parameters. A format comes from what
+    DuckDB sniffed. A plain cast only knows the ISO one, and would say that no value in a column of
+    `03/25/2024` fits. It sniffs one format per type, and types a second column through that cast,
+    so a value can fit either way."""
+    written_as = formats.get(column_type)
+    fits = FITS.get(column_type, "TRUE")
+    if written_as:
+        return f"try_strptime(cell, ?) IS NOT NULL OR {fits}", [written_as]
+    return fits, []
+
+
 def _measure_column(
     connection: duckdb.DuckDBPyConnection,
     table: str,
@@ -139,13 +151,7 @@ def _measure_column(
     blank_is_missing: bool,
 ) -> ColumnMetrics:
     column = f"c{position}"
-    # A format comes from what DuckDB sniffed. A plain cast only knows the ISO one, and would say
-    # that no value in a column of `03/25/2024` fits. It sniffs one format per type, and types a
-    # second column through that cast, so a value can fit either way.
-    written_as = formats.get(column_type)
-    fits = FITS.get(column_type, "TRUE")
-    if written_as:
-        fits = f"try_strptime(cell, ?) IS NOT NULL OR {fits}"
+    fits, parameters = fits_sql(column_type, formats)
     row = connection.execute(
         f"""
         {_cells(column, table, every_row, blank_is_missing)}
@@ -154,7 +160,7 @@ def _measure_column(
                min(length(cell)), max(length(cell)), avg(length(cell))
         FROM cells
         """,
-        [written_as] if written_as else [],
+        parameters,
     ).fetchone()
     present, distinct, not_fitting, shortest, longest, average = row
     missing = rows_read - present

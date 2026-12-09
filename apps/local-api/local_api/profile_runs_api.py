@@ -224,6 +224,9 @@ class ValuesResponse(BaseModel):
     mean: CellResponse | None
     median: CellResponse | None
     standard_deviation: CellResponse | None
+    # The most frequent values that don't fit the column's type, as the run counts them, or None where it counts
+    # none, as for a typed file or a database (DRIVN-74 AC-16).
+    not_fitting: list[FrequentResponse] | None
 
 
 def _shown(value: str | None) -> CellResponse | None:
@@ -257,6 +260,12 @@ def _values_response(
         mean=_shown(found.mean),
         median=_shown(found.median),
         standard_deviation=_shown(found.standard_deviation),
+        not_fitting=None
+        if found.not_fitting is None
+        else [
+            FrequentResponse(value=shown_cell(frequent.value), count=frequent.count)
+            for frequent in found.not_fitting
+        ],
     )
 
 

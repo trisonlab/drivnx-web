@@ -11,6 +11,7 @@ from profiling.first_rows import FIRST_ROWS
 
 from ..conftest import posix_only
 from .test_fast_profile import WAIT_FOR_A_RUN_SECONDS, connect, finished, start
+from .test_replacing_column_names import raw_bytes
 
 
 def values_of(client: TestClient, run: dict, column: str, **params: str):
@@ -402,3 +403,25 @@ def test_values_spill_only_inside_the_workspace_and_stay_within_the_memory_limit
     assert seen["spilled"] != []
     assert list(current.iterdir()) == []
     assert list((workspace_dir / "duckdb-tmp").iterdir()) == []
+
+
+def test_a_columns_values_that_dont_fit_its_type_are_shown_with_their_counts_and_never_saved(
+    client: TestClient, tmp_path: Path, workspace_dir: Path
+) -> None:
+    # DRIVN-74/AC-16: computed now, as the run counts them, with AI off as in every new workspace.
+    # `amount` is typed as integers from the sniffed sample, and the values that don't fit come after it.
+    late = ["pending-refund-71", "pending-refund-71", "written-off-93"]
+    rows = [f"{row},n{row % 7}" for row in range(30_000)] + [f"{value},n1" for value in late]
+    run = profiled(client, tmp_path / "late.csv", "amount,note\n" + "\n".join(rows) + "\n", "full")
+
+    found = shown(client, run, "amount")
+    again = shown(client, run, "amount")
+
+    assert found["not_fitting"] == [
+        {"value": cell("pending-refund-71"), "count": 2},
+        {"value": cell("written-off-93"), "count": 1},
+    ]
+    assert shown(client, run, "note")["not_fitting"] == []
+    assert again["computed_at"] != found["computed_at"]
+    for value in late:
+        assert value.encode() not in raw_bytes(workspace_dir)

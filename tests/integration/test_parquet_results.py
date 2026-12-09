@@ -195,6 +195,8 @@ def test_a_small_files_values_are_of_every_row_as_its_type(
     assert (number["scope"], number["rows_read"]) == ("full", 6)
     assert (number["minimum"], number["maximum"]) == (cell("1"), cell("5"))
     assert number["frequent"][0] == {"value": cell("5"), "count": 2}
+    # DRIVN-74/AC-16: a typed file's values always fit, so the profile counts none that don't.
+    assert number["not_fitting"] is None
     assert (number["mean"], number["median"]) == (cell("3.2"), cell("3.0"))
     # `name` alone suggests a person's name, so its values need the confirmation.
     text = shown(client, run, "name", confirmed="true")

@@ -334,6 +334,28 @@ function ColumnValuesSection({
                   ))}
                 </tbody>
               </table>
+              {found.not_fitting && found.not_fitting.length > 0 && (
+                <table>
+                  {/* DRIVN-74 AC-16: as the run counts them, computed now like the rest. */}
+                  <caption>Values that don't fit the column's type</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Value</th>
+                      <th scope="col">Count</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {found.not_fitting.map((notFitting, rank) => (
+                      <tr key={rank}>
+                        <td>
+                          <CellText cell={notFitting.value} />
+                        </td>
+                        <td>{notFitting.count.toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </>
           )}
           {found.histogram && found.histogram.length > 0 && (
