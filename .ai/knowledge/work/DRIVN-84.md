@@ -1,19 +1,20 @@
 ---
-id: DRIVN-74-T10
+id: DRIVN-84
+legacy_id: DRIVN-74-T10
 title: "Spike 4b: real users on the built flow"
 feature: DRIVN-74
 feature_revision: 3
 stories: [US-06]
 criteria: [AC-34]
-blocked_by: [DRIVN-74-T06, DRIVN-74-T08, DRIVN-74-T09]
+blocked_by: [DRIVN-80, DRIVN-82, DRIVN-83]
 state: blocked
-external_key: null
+external_key: DRIVN-84
 status: CONFIRMED
 ---
 
 # Spike 4b: real users on the built flow
 
-Plane: not created yet (provisional ID; renamed to its Plane key before work starts).
+Plane: [DRIVN-84](https://app.plane.so/drivnx/browse/DRIVN-84/) · was `DRIVN-74-T10`
 
 ## Outcome
 Reviewers use Explain finding and Explain column on real datasets, and the report says whether at least 70% of explanations are marked Helpful and at most 5% flagged wrong, and whether the prompts need another round.
@@ -28,4 +29,4 @@ The report in `docs/product-research/` with datasets, reviewers and counts from 
 If the bar isn't met, another prompt round bumps the prompt versions (T02's lock).
 
 ## Blocked by
-DRIVN-74-T06, DRIVN-74-T08, DRIVN-74-T09
+DRIVN-80, DRIVN-82, DRIVN-83

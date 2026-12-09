@@ -1,19 +1,20 @@
 ---
-id: DRIVN-74-T02
+id: DRIVN-76
+legacy_id: DRIVN-74-T02
 title: "AI core: provider interface, OpenAI-compatible adapter, fake provider and validator"
 feature: DRIVN-74
 feature_revision: 3
 stories: [US-05, US-07]
 criteria: [AC-21, AC-22, AC-25, AC-27, AC-32]
-blocked_by: [DRIVN-74-T01]
+blocked_by: [DRIVN-75]
 state: blocked
-external_key: null
+external_key: DRIVN-76
 status: CONFIRMED
 ---
 
 # AI core: provider interface, OpenAI-compatible adapter, fake provider and validator
 
-Plane: not created yet (provisional ID; renamed to its Plane key before work starts).
+Plane: [DRIVN-76](https://app.plane.so/drivnx/browse/DRIVN-76/) · was `DRIVN-74-T02`
 
 ## Outcome
 DrivnX can ask any OpenAI-compatible endpoint for a structured answer and trust only what is schema-valid and cited. One adapter serves every endpoint, asking for `json_schema` output and falling back to `json_object` with the schema in the prompt; a fake provider replays recorded fixtures so no test contacts an endpoint; items citing unknown IDs are dropped and counted; an answer invalid as a whole is retried once; and changing a prompt's text without bumping its version fails the tests.
@@ -32,4 +33,4 @@ pytest for the adapter (both output modes), validator (dropped items, whole-answ
 Starts from T01's code. `httpx` moves from the dev group to the runtime dependencies (ADR 0014). Gate before starting: ADRs 0014, 0015 and 0016 accepted.
 
 ## Blocked by
-DRIVN-74-T01
+DRIVN-75

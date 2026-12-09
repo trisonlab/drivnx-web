@@ -1,5 +1,6 @@
 ---
-id: DRIVN-74-T01
+id: DRIVN-75
+legacy_id: DRIVN-74-T01
 title: "Spike 4a: pick the models and lock the first prompts"
 feature: DRIVN-74
 feature_revision: 3
@@ -7,13 +8,13 @@ stories: [US-07]
 criteria: [AC-01]
 blocked_by: []
 state: ready
-external_key: null
+external_key: DRIVN-75
 status: CONFIRMED
 ---
 
 # Spike 4a: pick the models and lock the first prompts
 
-Plane: not created yet (provisional ID; renamed to its Plane key before work starts).
+Plane: [DRIVN-75](https://app.plane.so/drivnx/browse/DRIVN-75/) · was `DRIVN-74-T01`
 
 ## Outcome
 A standalone script builds the AI context from fixed profiles, asks each candidate model for Explain finding and Explain column with the first prompts and schemas, and scores the answers against the bar: at least 95% schema-valid after one retry, at least 90% of statements with valid citations, at most 5% flagged for an unsupported claim. Its report names the models that meet the bar, and from it come the recommended presets and the locked prompt versions.

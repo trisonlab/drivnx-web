@@ -1,19 +1,20 @@
 ---
-id: DRIVN-74-T11
+id: DRIVN-85
+legacy_id: DRIVN-74-T11
 title: "Full journey, security checks and document updates"
 feature: DRIVN-74
 feature_revision: 3
 stories: [US-02, US-05, US-07]
 criteria: [AC-14, AC-28, AC-33, AC-35]
-blocked_by: [DRIVN-74-T06, DRIVN-74-T08, DRIVN-74-T09]
+blocked_by: [DRIVN-80, DRIVN-82, DRIVN-83]
 state: blocked
-external_key: null
+external_key: DRIVN-85
 status: CONFIRMED
 ---
 
 # Full journey, security checks and document updates
 
-Plane: not created yet (provisional ID; renamed to its Plane key before work starts).
+Plane: [DRIVN-85](https://app.plane.so/drivnx/browse/DRIVN-85/) · was `DRIVN-74-T11`
 
 ## Outcome
 The installed wheel passes the whole journey in Playwright from one origin, with accessibility checks on the preview, settings and answer panel; planted values, answers and the API key are found nowhere in `workspace.db`, its WAL, logs or exports; and the threat register, direction doc and ADRs cite the spec as built.
@@ -31,4 +32,4 @@ Playwright run on the wheel with the accessibility report; raw scans of the data
 ADRs 0014-0016 are accepted before T02 starts; this ticket checks they say what was built.
 
 ## Blocked by
-DRIVN-74-T06, DRIVN-74-T08, DRIVN-74-T09
+DRIVN-80, DRIVN-82, DRIVN-83

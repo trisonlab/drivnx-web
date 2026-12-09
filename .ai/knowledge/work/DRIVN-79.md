@@ -1,19 +1,20 @@
 ---
-id: DRIVN-74-T05
+id: DRIVN-79
+legacy_id: DRIVN-74-T05
 title: "Explain finding, end to end on every source type"
 feature: DRIVN-74
 feature_revision: 3
 stories: [US-01, US-02, US-03, US-04, US-05]
 criteria: [AC-11, AC-15, AC-19, AC-20, AC-23, AC-24, AC-26, AC-31]
-blocked_by: [DRIVN-74-T04]
+blocked_by: [DRIVN-78]
 state: blocked
-external_key: null
+external_key: DRIVN-79
 status: CONFIRMED
 ---
 
 # Explain finding, end to end on every source type
 
-Plane: not created yet (provisional ID; renamed to its Plane key before work starts).
+Plane: [DRIVN-79](https://app.plane.so/drivnx/browse/DRIVN-79/) · was `DRIVN-74-T05`
 
 ## Outcome
 A user sends Explain finding and reads a cited explanation in the right panel: what it means, why it matters and what to check next, with a confidence band, for each of the six finding kinds and every source type. The payload sent is the one previewed, an `ai_request` row records it without content, citations jump to their evidence, closing the panel discards the answer, cancel and timeouts stop the request, endpoint errors say what to do without the key, and switching AI off removes the buttons and refuses the routes.
@@ -35,4 +36,4 @@ API tests on the fake provider for each finding kind and source type, the payloa
 The first thin path through every layer. Explain column (T06), patterns (T08) and feedback (T09) build on it.
 
 ## Blocked by
-DRIVN-74-T04
+DRIVN-78

@@ -1,19 +1,20 @@
 ---
-id: DRIVN-74-T03
+id: DRIVN-77
+legacy_id: DRIVN-74-T03
 title: "Settings → AI: mode, endpoint, model, presets, key and health"
 feature: DRIVN-74
 feature_revision: 3
 stories: [US-01]
 criteria: [AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08]
-blocked_by: [DRIVN-74-T02]
+blocked_by: [DRIVN-76]
 state: blocked
-external_key: null
+external_key: DRIVN-77
 status: CONFIRMED
 ---
 
 # Settings → AI: mode, endpoint, model, presets, key and health
 
-Plane: not created yet (provisional ID; renamed to its Plane key before work starts).
+Plane: [DRIVN-77](https://app.plane.so/drivnx/browse/DRIVN-77/) · was `DRIVN-74-T03`
 
 ## Outcome
 A user turns AI on with a local model or their own key and always knows where requests go. AI is off in a new workspace and every AI route refuses; Settings → AI offers the recommended presets or a custom endpoint labelled "Not evaluated by DrivnX"; the key goes to the OS credential store and is never returned; external endpoints must be `https` and local ones loopback; External mode shows the disclosure; a health check lists the chosen model; and the header indicator names the mode.
@@ -34,4 +35,4 @@ API tests for the settings and key routes, the endpoint rules and AI-off refusal
 Workspace settings already hold `ai_mode`; this ticket adds the endpoint and model beside it. Where Settings → AI lives in the shell is decided here (an open question in the spec).
 
 ## Blocked by
-DRIVN-74-T02
+DRIVN-76

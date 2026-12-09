@@ -1,19 +1,20 @@
 ---
-id: DRIVN-74-T04
+id: DRIVN-78
+legacy_id: DRIVN-74-T04
 title: "Policy and the preview: see and change what will be sent"
 feature: DRIVN-74
 feature_revision: 3
 stories: [US-02]
 criteria: [AC-09, AC-10, AC-12, AC-13]
-blocked_by: [DRIVN-74-T03]
+blocked_by: [DRIVN-77]
 state: blocked
-external_key: null
+external_key: DRIVN-78
 status: CONFIRMED
 ---
 
 # Policy and the preview: see and change what will be sent
 
-Plane: not created yet (provisional ID; renamed to its Plane key before work starts).
+Plane: [DRIVN-78](https://app.plane.so/drivnx/browse/DRIVN-78/) · was `DRIVN-74-T04`
 
 ## Outcome
 Choosing Explain on a finding opens a preview before anything is sent: endpoint host and model, preset or not, context categories, target, the raw-values choice, an input-token estimate and the exact JSON payload. Unticking a category removes it from the payload. Raw values are off by default, at most 10 values of 200 characters when on, and a possibly sensitive column's values stay out unless that column is ticked too, for this request only.
@@ -31,4 +32,4 @@ pytest for the policy and payload builder (categories, value limits, sensitive c
 Send arrives in T05; until then the preview can be opened and cancelled.
 
 ## Blocked by
-DRIVN-74-T03
+DRIVN-77

@@ -1,19 +1,20 @@
 ---
-id: DRIVN-74-T06
+id: DRIVN-80
+legacy_id: DRIVN-74-T06
 title: "Explain column"
 feature: DRIVN-74
 feature_revision: 3
 stories: [US-03, US-04]
 criteria: [AC-18, AC-19]
-blocked_by: [DRIVN-74-T05]
+blocked_by: [DRIVN-79]
 state: blocked
-external_key: null
+external_key: DRIVN-80
 status: CONFIRMED
 ---
 
 # Explain column
 
-Plane: not created yet (provisional ID; renamed to its Plane key before work starts).
+Plane: [DRIVN-80](https://app.plane.so/drivnx/browse/DRIVN-80/) · was `DRIVN-74-T06`
 
 ## Outcome
 A user asks what a profiled column probably holds and gets what stands out and what to check next, each statement citing the column's observations or findings, with a confidence band, on every source type. Nothing is saved but the `ai_request`.
@@ -29,4 +30,4 @@ API tests on the fake provider for each source type; Vitest for the column's Exp
 Reuses T05's preview, send, panel and validator.
 
 ## Blocked by
-DRIVN-74-T05
+DRIVN-79

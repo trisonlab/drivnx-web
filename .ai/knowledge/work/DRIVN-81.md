@@ -1,5 +1,6 @@
 ---
-id: DRIVN-74-T07
+id: DRIVN-81
+legacy_id: DRIVN-74-T07
 title: "Not-fitting values on request, without AI"
 feature: DRIVN-74
 feature_revision: 3
@@ -7,13 +8,13 @@ stories: [US-03]
 criteria: [AC-16]
 blocked_by: []
 state: ready
-external_key: null
+external_key: DRIVN-81
 status: CONFIRMED
 ---
 
 # Not-fitting values on request, without AI
 
-Plane: not created yet (provisional ID; renamed to its Plane key before work starts).
+Plane: [DRIVN-81](https://app.plane.so/drivnx/browse/DRIVN-81/) · was `DRIVN-74-T07`
 
 ## Outcome
 For a column with values that don't fit its type, a user can see the 10 most frequent non-fitting values with their counts, computed fresh and never saved, whether AI is on or off.
