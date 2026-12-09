@@ -1,4 +1,4 @@
-# 0013 — AI provider and models: one OpenAI-compatible layer, recommended presets, local AI first-class
+# 0014 — AI provider and models: one OpenAI-compatible layer, recommended presets, local AI first-class
 
 - **Status:** Proposed 2026-11-17, revised 2026-12-05
 - **Date:** 2026-12-05
@@ -45,7 +45,7 @@ unsupported claims (spec `DRIVN-74`, AC-01).
 
 **6. Structured output, with a fallback.** Each request asks for `response_format` of type `json_schema`. An endpoint
 that refuses it is asked again with type `json_object` and the schema in the prompt. Every answer goes through the
-same validator (ADR 0015), and every endpoint gets the same prompt.
+same validator (ADR 0016), and every endpoint gets the same prompt.
 
 ## Alternatives considered
 
@@ -64,7 +64,7 @@ same validator (ADR 0015), and every endpoint gets the same prompt.
   serves the credential store (ADR 0008).
 - Quality depends on the model the user picks. Presets carry the spike's evidence; custom entries carry a label.
 - The disclosure can't name one provider's terms. It names the endpoint's host and links the policy of a preset
-  (ADR 0014).
+  (ADR 0015).
 - Endpoints differ in structured-output support and token reporting, so `ai_request` token counts may be empty.
 - **Revisit when:** spike 4b shows a preset falls short, a provider drops OpenAI compatibility, or the release plan
   decides to bundle a local model server.

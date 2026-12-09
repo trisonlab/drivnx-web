@@ -1,4 +1,4 @@
-# 0014 — AI consent and context policy: workspace opt-in, a preview on every request, raw values never kept
+# 0015 — AI consent and context policy: workspace opt-in, a preview on every request, raw values never kept
 
 - **Status:** Proposed 2026-11-17, revised 2026-12-05 (decision 7)
 - **Date:** 2026-11-17
@@ -36,7 +36,7 @@ never written to SQLite or logs. Only validated suggestions are saved, as Inferr
 for PostgreSQL passwords, set from the browser but never returned by any route.
 
 **7. The user sees where requests go.** An external endpoint must use `https`; a local one must be a loopback host
-(ADR 0013). The preview's destination line, the header indicator and the disclosure name the endpoint's host. The
+(ADR 0014). The preview's destination line, the header indicator and the disclosure name the endpoint's host. The
 disclosure says that host's own terms and data-use policy apply and links the policy for a recommended preset, with no
 claim of zero retention or compliance. A custom endpoint or model is labelled "Not evaluated by DrivnX".
 
@@ -59,6 +59,6 @@ M6. The rest of this ADR applies unchanged.*
 
 - An extra click on every AI action. *Draft all undocumented* keeps it to one click per 50 fields.
 - An audit can prove that a given payload was sent (by re-hashing it), but can't reconstruct the payload.
-- The prompt-injection risk is shifted, not removed: see the threat register and ADR 0015.
+- The prompt-injection risk is shifted, not removed: see the threat register and ADR 0016.
 - **Revisit when:** spike 5 or user sessions show the preview isn't understood, or enterprise users need payload
   retention under their own controls.

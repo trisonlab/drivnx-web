@@ -1,4 +1,4 @@
-# 0015 — AI output contract: structured, cited, banded, versioned, and always Inferred
+# 0016 — AI output contract: structured, cited, banded, versioned, and always Inferred
 
 - **Status:** Proposed 2026-11-17
 - **Date:** 2026-11-17

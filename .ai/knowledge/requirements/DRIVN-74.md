@@ -31,7 +31,7 @@ This slice delivers the first part of M8 on what exists today: profiles of CSV, 
 tables. It needs neither the Dictionary (M6) nor the Contract (M7).
 
 Source of truth: `../drivnx-docs/docs/DrivnX_Phase1_Development_Direction.md` (Sections 1, 3, 6, 7, 9, 10, 11 and 12),
-ADRs 0004 and 0008, and the proposed ADRs 0013 (provider and models), 0014 (consent and context policy) and 0015
+ADRs 0004 and 0008, and the proposed ADRs 0014 (provider and models), 0015 (consent and context policy) and 0016
 (output contract).
 
 ## Scope
@@ -69,7 +69,7 @@ In:
 - ASSUMPTION: the spike 4b bar is at least 70% of explanations marked Helpful and at most 5% flagged "Something here is
   wrong", over the explanations that got feedback.
 - ASSUMPTION: raw values are at most the 10 most frequent values of the target column, each cut at 200 characters
-  (ADR 0014). Not-fitting values follow the same limits.
+  (ADR 0015). Not-fitting values follow the same limits.
 - ASSUMPTION: timeouts are 60 s for external endpoints and 180 s for local ones.
 - ASSUMPTION: the built screens meet WCAG 2.2 AA.
 
@@ -86,7 +86,7 @@ In:
 Decided with the user in chat, 2026-12-04 (grilling session, Q1–Q16), then revised on 2026-12-05 after team feedback
 in Pumble #meetings, which the user accepted:
 - **Provider:** one OpenAI-compatible adapter over `httpx` serves every hosted and local endpoint. No provider SDK is
-  added (ADR 0013).
+  added (ADR 0014).
 - **Models:** the user picks a recommended preset or enters an endpoint and model of their own. Presets come from spike
   4a and live in code; a custom entry is labelled "Not evaluated by DrivnX".
 - **Local AI is first-class**, with Phi-4-mini and Qwen3 tested from the start. DrivnX never downloads models or bundles
@@ -101,14 +101,14 @@ in Pumble #meetings, which the user accepted:
   on request, which exists for CSV, Parquet, XLSX sheets and PostgreSQL objects. A typed database column never has a
   `not_fitting` finding, so patterns don't arise there.
 - **Not saved:** AI output lives in the panel and is gone when the panel closes or the target changes. Only the
-  `ai_request` row is written. ADR 0015 decisions 6–7 (Inferred, supersede) don't apply here.
+  `ai_request` row is written. ADR 0016 decisions 6–7 (Inferred, supersede) don't apply here.
 - **Trigger:** on request, one target at a time. Nothing runs automatically after a profile run.
 - **Endpoints:**
   - External mode accepts only an `https` base URL.
   - Local mode accepts only a loopback host (`127.0.0.1`, `::1` or `localhost`), over `http` or `https`, so "nothing
     leaves this device" stays true. Default `http://127.0.0.1:11434/v1` (Ollama).
   - The backend alone calls the endpoint. The browser never reaches it.
-- **Consent** (ADR 0014): AI is a workspace-level opt-in, every request still shows the preview, and raw values need
+- **Consent** (ADR 0015): AI is a workspace-level opt-in, every request still shows the preview, and raw values need
   approval for each request, which is never remembered. The preview's destination line names the endpoint's host and the
   model.
 - **Disclosure:** External mode says requests go to the named host, that host's terms and data-use policy apply, and
@@ -123,7 +123,7 @@ in Pumble #meetings, which the user accepted:
   endpoint reports them, outcome, timing, and later the user's feedback. Never the payload text or the response.
 - **API key:** optional (local endpoints need none), kept in the OS credential store through `local_api/credentials.py`
   (ADR 0008), one entry per workspace and endpoint host. Write-only from the browser and shown masked.
-- **Output contract** (ADR 0015): one Pydantic schema per action. Every statement and pattern cites at least one context
+- **Output contract** (ADR 0016): one Pydantic schema per action. Every statement and pattern cites at least one context
   item ID, and one citing an unknown ID is dropped while the others are shown with a count of how many were dropped.
   Each answer carries a confidence band (low / medium / high) with a one-line reason, never a number.
 - **Failure:** a response invalid as a whole is retried once with the same approved context and no new preview. If the
@@ -222,7 +222,7 @@ API (`/api/ai`, plus one non-AI route):
 - AC-32 (US-07): Given CI, then every AI test runs against the fake provider with recorded fixtures, and nothing contacts an endpoint. A `pytest -m live` smoke test against a configured endpoint exists and is skipped by default.
 - AC-33 (US-07): Given the installed wheel, then the journey of enabling AI, profiling a CSV, previewing, sending Explain finding to the fake provider, seeing the cited explanation and marking it Helpful passes in Playwright from one origin, with an automated accessibility check on the preview, settings and answer panel.
 - AC-34 (US-06): Given spike 4b, then a report in `docs/product-research/` records the datasets, reviewers and counts against the 70% / 5% bar, and whether the prompts need another round.
-- AC-35 (US-07): Given the threat register, the direction doc and ADRs 0013–0015, then they cite this spec, ADR 0013 records the OpenAI-compatible layer and presets, ADR 0014 the endpoint rules and generic disclosure, and the three ADRs are accepted.
+- AC-35 (US-07): Given the threat register, the direction doc and ADRs 0014–0016, then they cite this spec, ADR 0014 records the OpenAI-compatible layer and presets, ADR 0015 the endpoint rules and generic disclosure, and the three ADRs are accepted.
 
 ## Non-functional
 - **Security:** no value from a source and no AI response is saved. No secret is in SQLite, logs, exports or responses.
@@ -246,9 +246,9 @@ API (`/api/ai`, plus one non-AI route):
 - `DRIVN-9` (CSV profile), `DRIVN-45` (PostgreSQL) and `DRIVN-60` (XLSX and Parquet) for runs, observations, findings,
   sensitive flags and values on request.
 - ADR 0008 for the OS credential store.
-- Proposed ADRs 0013, 0014 and 0015, accepted before ticket 2.
+- Proposed ADRs 0014, 0015 and 0016, accepted before ticket 2.
 - The team's own API keys for the hosted candidates in spike 4a, and a machine that can run the local candidates.
-- No new package dependency.
+- One runtime dependency: `httpx`, already a dev dependency, moves to the runtime dependencies (ADR 0014).
 
 ## Planned tickets (after approval)
 1. *Spike 4a*: a standalone script with the context builder, schemas and first prompts, run on fixed profiles against
@@ -288,15 +288,15 @@ None blocks approval.
   chooses, with recommended presets. Section 6 and the M8 note in Section 10 need a dated note.
 - **Direction doc Section 10:** M8's first slice is Explain finding and Explain column; *What to look at first* moves
   to M5.
-- **ADR 0013** (Anthropic first, a fixed allow-list, Ollama experimental) is rewritten by this revision before it is
-  accepted. **ADR 0014** gains the endpoint rules and the generic disclosure.
+- **ADR 0014** (Anthropic first, a fixed allow-list, Ollama experimental) is rewritten by this revision before it is
+  accepted. **ADR 0015** gains the endpoint rules and the generic disclosure.
 
 ## Revision History
 - Revision 1: Initial draft from the user's decisions in chat, 2026-12-04; not approved. Replaces the deleted draft
   `CFX-APP-ai-enablement` (revision 1, 2026-11-17).
 - Revision 2: Added What to look at first, Find hidden missing values with markers, patterns for non-fitting values, and
   Explain changes with run comparison, by the user's decision in chat, 2026-12-04; then rebased on main (ADRs renumbered
-  0013–0015, the API key in ADR 0008's store, Plane keys); not approved.
+  0014–0016, the API key in ADR 0008's store, Plane keys); not approved.
 - Revision 3: Team feedback in Pumble #meetings, accepted by the user in chat, 2026-12-05. One OpenAI-compatible layer
   instead of Anthropic only, with presets and custom endpoints; local AI first-class with Phi-4-mini and Qwen3; spike 4
   split, with 4a first; scope trimmed to Explain finding and Explain column, for every profiled source. Not approved.
