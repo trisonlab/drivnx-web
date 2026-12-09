@@ -301,6 +301,9 @@ def report() -> None:
             f"{sum(row['input_tokens'] for row in rows) // len(rows)} / "
             f"{sum(row['output_tokens'] for row in rows) // len(rows)} | {meets} |"
         )
+    notes = OUT / "notes.md"  # the reviewer's reading of the table, kept by hand
+    if notes.exists():
+        lines += ["", notes.read_text(encoding="utf-8").rstrip()]
     REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(REPORT.read_text(encoding="utf-8"))
 

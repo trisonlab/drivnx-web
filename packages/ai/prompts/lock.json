@@ -1,0 +1,10 @@
+{
+  "explain_column": {
+    "prompt_version": 3,
+    "sha256": "88b569774d68d3ddc994dc7ea2bb8d6b89eb378c4e887d4aa67b29f64e6cdad9"
+  },
+  "explain_finding": {
+    "prompt_version": 3,
+    "sha256": "e8e60ce209fa1be69f2803232abef343c036ad321c86c6f254036992ea9669c7"
+  }
+}
