@@ -1,6 +1,7 @@
 """The prompts locked by spike 4a and the presets written from its report (DRIVN-75, DRIVN-74/AC-01)."""
 
 import hashlib
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -39,3 +40,16 @@ def test_every_preset_is_a_model_that_met_the_bar_in_the_spike_4a_report() -> No
 
     assert PRESETS
     assert {preset.model for preset in PRESETS} <= met
+
+
+def test_git_leaves_the_prompts_line_endings_alone() -> None:
+    # A checkout with core.autocrlf on, usual on Windows, would change every prompt's bytes and so its hash.
+    listing = subprocess.run(
+        ["git", "check-attr", "text", "--", "packages/ai/prompts/explain_finding.md"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert listing.stdout.strip().endswith("text: unset")

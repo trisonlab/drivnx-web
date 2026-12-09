@@ -1,3 +1,5 @@
 # The exact bytes are the point of these: they're compared with what the generator writes.
 testdata/csv/* -text
 testdata/golden/* -text
+# The prompts are hashed by packages/ai/prompt_lock.py, so a checkout must keep their bytes as committed.
+packages/ai/prompts/* -text
