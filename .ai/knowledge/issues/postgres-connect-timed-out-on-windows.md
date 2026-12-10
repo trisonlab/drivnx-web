@@ -31,6 +31,10 @@ Windows only.
 starts itself with `pg_ctl` from `PGBIN` in the temporary folder, or connections left on it by an earlier module
 holding it up. Nothing in the job's log shows which, and the server's own log went with the runner.
 
-**Seen.** Only this once: none of the other 10 failed runs among the 60 latest CI runs had this message (checked
-2026-11-26). If it happens again, give it a ticket. Keeping the fixture server's log as a CI artifact on failure
-would show what the server was doing.
+**Seen.** Twice. First as above; none of the other 10 failed runs among the 60 latest CI runs had this message
+(checked 2026-11-26). Again on 2026-12-05, in PR #63's run 47505857624, attempt 1 (`98bd3bb`, DRIVN-68, Windows):
+`test_a_run_finds_significant_missing_values_and_a_single_value_column` got the same 422 when it started a run, with
+2871 passed. DRIVN-68 changed no PostgreSQL code. The Windows job's rerun was stopped by the then 30-minute job limit
+before it reached this module; the next run, with 45 minutes, passed on Windows. It has now happened again, so it
+should get a ticket. Keeping the fixture server's log as a CI artifact on failure would show what the server was
+doing.
