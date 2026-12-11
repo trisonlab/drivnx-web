@@ -7,7 +7,7 @@ feature_revision: 3
 stories: [US-05, US-07]
 criteria: [AC-21, AC-22, AC-25, AC-27, AC-32]
 blocked_by: [DRIVN-75]
-state: blocked
+state: ready
 external_key: DRIVN-76
 status: CONFIRMED
 ---
@@ -33,4 +33,4 @@ pytest for the adapter (both output modes), validator (dropped items, whole-answ
 Starts from T01's code. `httpx` moves from the dev group to the runtime dependencies (ADR 0014). Gate before starting: ADRs 0014, 0015 and 0016 accepted.
 
 ## Blocked by
-DRIVN-75
+DRIVN-75, done (#70). The gate is met: ADRs 0014, 0015 and 0016 accepted on 2026-12-11 (#71).
