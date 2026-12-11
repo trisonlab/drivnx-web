@@ -32,5 +32,7 @@ pytest for the adapter (both output modes), validator (dropped items, whole-answ
 ## Notes
 Starts from T01's code. `httpx` moves from the dev group to the runtime dependencies (ADR 0014). Gate before starting: ADRs 0014, 0015 and 0016 accepted.
 
+Decided in building it (2026-12-11, with the user): an answer whose every statement and pattern cites IDs that weren't sent has nothing to show, so it fails as a whole and is retried once like a schema failure (AC-22), instead of showing an empty explanation with a count.
+
 ## Blocked by
 DRIVN-75, done (#70). The gate is met: ADRs 0014, 0015 and 0016 accepted on 2026-12-11 (#71).

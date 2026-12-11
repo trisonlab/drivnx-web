@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from ai.context import build_context
 from ai.validator import validated
 
@@ -57,3 +59,17 @@ def test_an_answer_citing_only_what_was_sent_drops_nothing() -> None:
 
     assert dropped == 0
     assert len(explanation.stands_out) == 1
+
+
+def test_an_answer_whose_every_item_cites_ids_that_werent_sent_fails_as_a_whole() -> None:
+    # DRIVN-74/AC-21 with AC-22, decided 2026-12-11: nothing left to show is a failure, retried like a schema failure.
+    answer = json.dumps({
+        "means": [statement("They are refunds.", "obs:amount.refunds")],
+        "why_it_matters": [statement("Totals may be off.", "finding:9")],
+        "check_next": [statement("Ask the owner.", "finding:9")],
+        "patterns": [],
+        "confidence": {"band": "low", "reason": "A guess."},
+    })
+
+    with pytest.raises(ValueError, match="every item"):
+        validated("explain_finding", answer, orders_finding())
