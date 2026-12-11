@@ -9,6 +9,8 @@ from ai.validator import validated
 
 from ..spike_4a import PROFILES
 
+pytestmark = pytest.mark.usefixtures("no_network")
+
 
 def orders_finding() -> dict:
     profile = json.loads((PROFILES / "orders.json").read_text(encoding="utf-8"))

@@ -41,6 +41,9 @@ testpaths = ["tests"]
 # Only failed tests keep their temporary folders. A full run builds and installs wheels of about
 # 157 MB each, and a RAM-disk /tmp filled up keeping three runs (DRIVN-46 review).
 tmp_path_retention_policy = "failed"
+markers = [
+    "live: asks a real AI endpoint; run with `pytest -m live` and DRIVNX_AI_BASE_URL and DRIVNX_AI_MODEL set",
+]
 
 [dependency-groups]
 dev = [

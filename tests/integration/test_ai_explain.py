@@ -3,11 +3,14 @@
 import json
 
 import httpx
+import pytest
 from ai.context import build_context
 from ai.explain import explain, prompt
 from ai.provider import FakeProvider, OpenAICompatible
 
-from ..spike_4a import PROFILES
+from ..spike_4a import PROFILES, ROOT
+
+pytestmark = pytest.mark.usefixtures("no_network")
 
 INVALID = '{"means": []}'
 
@@ -128,3 +131,20 @@ def test_a_reply_that_follows_a_column_named_as_an_instruction_fails_unless_it_i
     assert (citing_what_wasnt_sent.status, citing_what_wasnt_sent.answer) == ("failed", None)
     # What is schema-valid and cites what was sent is shown, with its citation for the user to check.
     assert schema_valid_and_cited.status == "succeeded"
+
+
+RECORDED = ROOT / "docs" / "product-research" / "spike-4a" / "gemini-3.5-flash-lite.jsonl"
+
+
+def test_every_answer_recorded_from_the_preset_model_is_shown_whole_when_replayed() -> None:
+    # DRIVN-74/AC-32: the 34 answers Gemini 3.5 Flash-Lite gave in spike 4a, replayed through the fake provider.
+    recorded = [json.loads(line) for line in RECORDED.read_text(encoding="utf-8").splitlines()]
+    profiles = {name: json.loads((PROFILES / f"{name}.json").read_text(encoding="utf-8")) for name in {
+        case["dataset"] for case in recorded
+    }}
+
+    for case in recorded:
+        context = build_context(profiles[case["dataset"]], case["action"], case["target"], case["raw_values"])
+        explained = explain(FakeProvider([json.dumps(case["answer"])]), case["action"], context)
+        assert (case["case"], explained.status, explained.attempts) == (case["case"], "succeeded", 1)
+    assert len(recorded) == 34
