@@ -1,0 +1,393 @@
+{
+ "dataset": "orders",
+ "mode": "full",
+ "columns": [
+  {
+   "name": "order_id",
+   "type": "string"
+  },
+  {
+   "name": "customer_id",
+   "type": "string"
+  },
+  {
+   "name": "amount",
+   "type": "number"
+  },
+  {
+   "name": "status",
+   "type": "string"
+  }
+ ],
+ "metrics": [
+  {
+   "column": null,
+   "metric": "rows_read",
+   "value": 21120,
+   "scope": "full"
+  },
+  {
+   "column": null,
+   "metric": "duplicate_rows",
+   "value": 40,
+   "scope": "full"
+  },
+  {
+   "column": "order_id",
+   "metric": "missing_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "order_id",
+   "metric": "missing_percent",
+   "value": 0.0,
+   "scope": "full"
+  },
+  {
+   "column": "order_id",
+   "metric": "distinct_count",
+   "value": 21080,
+   "scope": "full"
+  },
+  {
+   "column": "order_id",
+   "metric": "distinct_percent",
+   "value": 99.81,
+   "scope": "full"
+  },
+  {
+   "column": "order_id",
+   "metric": "not_fitting_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "order_id",
+   "metric": "shortest_length",
+   "value": 2,
+   "scope": "full"
+  },
+  {
+   "column": "order_id",
+   "metric": "longest_length",
+   "value": 6,
+   "scope": "full"
+  },
+  {
+   "column": "order_id",
+   "metric": "average_length",
+   "value": 5.47,
+   "scope": "full"
+  },
+  {
+   "column": "order_id",
+   "metric": "masked_patterns",
+   "value": [
+    {
+     "pattern": "A99999",
+     "count": 11120,
+     "cut": false
+    },
+    {
+     "pattern": "A9999",
+     "count": 9000,
+     "cut": false
+    },
+    {
+     "pattern": "A999",
+     "count": 900,
+     "cut": false
+    },
+    {
+     "pattern": "A99",
+     "count": 90,
+     "cut": false
+    },
+    {
+     "pattern": "A9",
+     "count": 10,
+     "cut": false
+    }
+   ],
+   "scope": "full"
+  },
+  {
+   "column": "customer_id",
+   "metric": "missing_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "customer_id",
+   "metric": "missing_percent",
+   "value": 0.0,
+   "scope": "full"
+  },
+  {
+   "column": "customer_id",
+   "metric": "distinct_count",
+   "value": 400,
+   "scope": "full"
+  },
+  {
+   "column": "customer_id",
+   "metric": "distinct_percent",
+   "value": 1.89,
+   "scope": "full"
+  },
+  {
+   "column": "customer_id",
+   "metric": "not_fitting_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "customer_id",
+   "metric": "shortest_length",
+   "value": 6,
+   "scope": "full"
+  },
+  {
+   "column": "customer_id",
+   "metric": "longest_length",
+   "value": 6,
+   "scope": "full"
+  },
+  {
+   "column": "customer_id",
+   "metric": "average_length",
+   "value": 6.0,
+   "scope": "full"
+  },
+  {
+   "column": "customer_id",
+   "metric": "masked_patterns",
+   "value": [
+    {
+     "pattern": "A99999",
+     "count": 21120,
+     "cut": false
+    }
+   ],
+   "scope": "full"
+  },
+  {
+   "column": "amount",
+   "metric": "missing_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "amount",
+   "metric": "missing_percent",
+   "value": 0.0,
+   "scope": "full"
+  },
+  {
+   "column": "amount",
+   "metric": "distinct_count",
+   "value": 17135,
+   "scope": "full"
+  },
+  {
+   "column": "amount",
+   "metric": "distinct_percent",
+   "value": 81.13,
+   "scope": "full"
+  },
+  {
+   "column": "amount",
+   "metric": "not_fitting_count",
+   "value": 78,
+   "scope": "full"
+  },
+  {
+   "column": "amount",
+   "metric": "shortest_length",
+   "value": 3,
+   "scope": "full"
+  },
+  {
+   "column": "amount",
+   "metric": "longest_length",
+   "value": 7,
+   "scope": "full"
+  },
+  {
+   "column": "amount",
+   "metric": "average_length",
+   "value": 5.8,
+   "scope": "full"
+  },
+  {
+   "column": "amount",
+   "metric": "masked_patterns",
+   "value": [
+    {
+     "pattern": "999.99",
+     "count": 17093,
+     "cut": false
+    },
+    {
+     "pattern": "99.99",
+     "count": 3748,
+     "cut": false
+    },
+    {
+     "pattern": "9.99",
+     "count": 201,
+     "cut": false
+    },
+    {
+     "pattern": "A/A",
+     "count": 39,
+     "cut": false
+    },
+    {
+     "pattern": "AAA",
+     "count": 22,
+     "cut": false
+    },
+    {
+     "pattern": "AAAAAAA",
+     "count": 17,
+     "cut": false
+    }
+   ],
+   "scope": "full"
+  },
+  {
+   "column": "status",
+   "metric": "missing_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "status",
+   "metric": "missing_percent",
+   "value": 0.0,
+   "scope": "full"
+  },
+  {
+   "column": "status",
+   "metric": "distinct_count",
+   "value": 3,
+   "scope": "full"
+  },
+  {
+   "column": "status",
+   "metric": "distinct_percent",
+   "value": 0.01,
+   "scope": "full"
+  },
+  {
+   "column": "status",
+   "metric": "not_fitting_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "status",
+   "metric": "shortest_length",
+   "value": 4,
+   "scope": "full"
+  },
+  {
+   "column": "status",
+   "metric": "longest_length",
+   "value": 9,
+   "scope": "full"
+  },
+  {
+   "column": "status",
+   "metric": "average_length",
+   "value": 5.79,
+   "scope": "full"
+  },
+  {
+   "column": "status",
+   "metric": "masked_patterns",
+   "value": [
+    {
+     "pattern": "AAAA",
+     "count": 12734,
+     "cut": false
+    },
+    {
+     "pattern": "AAAAAAAAA",
+     "count": 4264,
+     "cut": false
+    },
+    {
+     "pattern": "AAAAAAAA",
+     "count": 4122,
+     "cut": false
+    }
+   ],
+   "scope": "full"
+  }
+ ],
+ "findings": [
+  {
+   "kind": "not_fitting",
+   "interpretation": "Values that don't fit the column's type",
+   "why_it_matters": "They may be mistakes, or the column may hold more than one kind of value.",
+   "recommended_action": "Check the values that don't fit, and whether the column's type is right.",
+   "evidence": [
+    {
+     "column": "amount",
+     "metric": "not_fitting_count",
+     "value": 78
+    }
+   ]
+  },
+  {
+   "kind": "duplicate_rows",
+   "interpretation": "Rows that are exact copies of another row",
+   "why_it_matters": "Copies can count the same thing twice in totals and averages.",
+   "recommended_action": "Check whether the copies are expected, and remove them where the data comes from if not.",
+   "evidence": [
+    {
+     "column": null,
+     "metric": "duplicate_rows",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "kind": "possible_identifier",
+   "interpretation": "Possible identifier",
+   "why_it_matters": "It may be the key that tells each row apart.",
+   "recommended_action": "Confirm whether this column identifies each row.",
+   "evidence": [
+    {
+     "column": "order_id",
+     "metric": "distinct_count",
+     "value": 21080
+    },
+    {
+     "column": "order_id",
+     "metric": "distinct_percent",
+     "value": 99.81
+    }
+   ]
+  }
+ ],
+ "not_fitting": {
+  "amount": [
+   {
+    "value": "n/a",
+    "count": 39
+   },
+   {
+    "value": "TBD",
+    "count": 22
+   },
+   {
+    "value": "pending",
+    "count": 17
+   }
+  ]
+ }
+}

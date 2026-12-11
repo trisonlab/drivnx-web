@@ -1,0 +1,460 @@
+{
+ "dataset": "staff",
+ "mode": "full",
+ "columns": [
+  {
+   "name": "employee_no",
+   "type": "integer"
+  },
+  {
+   "name": "full_name",
+   "type": "string"
+  },
+  {
+   "name": "birth_date",
+   "type": "date"
+  },
+  {
+   "name": "department",
+   "type": "string"
+  },
+  {
+   "name": "salary_eur",
+   "type": "integer"
+  }
+ ],
+ "metrics": [
+  {
+   "column": null,
+   "metric": "rows_read",
+   "value": 250,
+   "scope": "full"
+  },
+  {
+   "column": null,
+   "metric": "duplicate_rows",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "employee_no",
+   "metric": "missing_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "employee_no",
+   "metric": "missing_percent",
+   "value": 0.0,
+   "scope": "full"
+  },
+  {
+   "column": "employee_no",
+   "metric": "distinct_count",
+   "value": 250,
+   "scope": "full"
+  },
+  {
+   "column": "employee_no",
+   "metric": "distinct_percent",
+   "value": 100.0,
+   "scope": "full"
+  },
+  {
+   "column": "employee_no",
+   "metric": "not_fitting_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "employee_no",
+   "metric": "shortest_length",
+   "value": 4,
+   "scope": "full"
+  },
+  {
+   "column": "employee_no",
+   "metric": "longest_length",
+   "value": 4,
+   "scope": "full"
+  },
+  {
+   "column": "employee_no",
+   "metric": "average_length",
+   "value": 4.0,
+   "scope": "full"
+  },
+  {
+   "column": "employee_no",
+   "metric": "masked_patterns",
+   "value": [
+    {
+     "pattern": "9999",
+     "count": 250,
+     "cut": false
+    }
+   ],
+   "scope": "full"
+  },
+  {
+   "column": "full_name",
+   "metric": "missing_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "full_name",
+   "metric": "missing_percent",
+   "value": 0.0,
+   "scope": "full"
+  },
+  {
+   "column": "full_name",
+   "metric": "distinct_count",
+   "value": 48,
+   "scope": "full"
+  },
+  {
+   "column": "full_name",
+   "metric": "distinct_percent",
+   "value": 19.2,
+   "scope": "full"
+  },
+  {
+   "column": "full_name",
+   "metric": "not_fitting_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "full_name",
+   "metric": "shortest_length",
+   "value": 8,
+   "scope": "full"
+  },
+  {
+   "column": "full_name",
+   "metric": "longest_length",
+   "value": 15,
+   "scope": "full"
+  },
+  {
+   "column": "full_name",
+   "metric": "average_length",
+   "value": 10.6,
+   "scope": "full"
+  },
+  {
+   "column": "full_name",
+   "metric": "masked_patterns",
+   "value": [
+    {
+     "pattern": "AAAA AAAAAA",
+     "count": 93,
+     "cut": false
+    },
+    {
+     "pattern": "AAAA AAAA",
+     "count": 60,
+     "cut": false
+    },
+    {
+     "pattern": "AAA AAAAAA",
+     "count": 30,
+     "cut": false
+    },
+    {
+     "pattern": "AAAA AA AAAAA",
+     "count": 22,
+     "cut": false
+    },
+    {
+     "pattern": "AAAAAA AAAAAA",
+     "count": 14,
+     "cut": false
+    },
+    {
+     "pattern": "AAA AAAA",
+     "count": 12,
+     "cut": false
+    },
+    {
+     "pattern": "AAAAAA AAAA",
+     "count": 10,
+     "cut": false
+    },
+    {
+     "pattern": "AAA AA AAAAA",
+     "count": 7,
+     "cut": false
+    },
+    {
+     "pattern": "AAAAAA AA AAAAA",
+     "count": 2,
+     "cut": false
+    }
+   ],
+   "scope": "full"
+  },
+  {
+   "column": "birth_date",
+   "metric": "missing_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "birth_date",
+   "metric": "missing_percent",
+   "value": 0.0,
+   "scope": "full"
+  },
+  {
+   "column": "birth_date",
+   "metric": "distinct_count",
+   "value": 248,
+   "scope": "full"
+  },
+  {
+   "column": "birth_date",
+   "metric": "distinct_percent",
+   "value": 99.2,
+   "scope": "full"
+  },
+  {
+   "column": "birth_date",
+   "metric": "not_fitting_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "birth_date",
+   "metric": "shortest_length",
+   "value": 10,
+   "scope": "full"
+  },
+  {
+   "column": "birth_date",
+   "metric": "longest_length",
+   "value": 10,
+   "scope": "full"
+  },
+  {
+   "column": "birth_date",
+   "metric": "average_length",
+   "value": 10.0,
+   "scope": "full"
+  },
+  {
+   "column": "birth_date",
+   "metric": "masked_patterns",
+   "value": [
+    {
+     "pattern": "9999-99-99",
+     "count": 250,
+     "cut": false
+    }
+   ],
+   "scope": "full"
+  },
+  {
+   "column": "department",
+   "metric": "missing_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "department",
+   "metric": "missing_percent",
+   "value": 0.0,
+   "scope": "full"
+  },
+  {
+   "column": "department",
+   "metric": "distinct_count",
+   "value": 4,
+   "scope": "full"
+  },
+  {
+   "column": "department",
+   "metric": "distinct_percent",
+   "value": 1.6,
+   "scope": "full"
+  },
+  {
+   "column": "department",
+   "metric": "not_fitting_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "department",
+   "metric": "shortest_length",
+   "value": 2,
+   "scope": "full"
+  },
+  {
+   "column": "department",
+   "metric": "longest_length",
+   "value": 10,
+   "scope": "full"
+  },
+  {
+   "column": "department",
+   "metric": "average_length",
+   "value": 6.01,
+   "scope": "full"
+  },
+  {
+   "column": "department",
+   "metric": "masked_patterns",
+   "value": [
+    {
+     "pattern": "AAAAAAAAAA",
+     "count": 64,
+     "cut": false
+    },
+    {
+     "pattern": "AA",
+     "count": 63,
+     "cut": false
+    },
+    {
+     "pattern": "AAAAA",
+     "count": 62,
+     "cut": false
+    },
+    {
+     "pattern": "AAAAAAA",
+     "count": 61,
+     "cut": false
+    }
+   ],
+   "scope": "full"
+  },
+  {
+   "column": "salary_eur",
+   "metric": "missing_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "salary_eur",
+   "metric": "missing_percent",
+   "value": 0.0,
+   "scope": "full"
+  },
+  {
+   "column": "salary_eur",
+   "metric": "distinct_count",
+   "value": 62,
+   "scope": "full"
+  },
+  {
+   "column": "salary_eur",
+   "metric": "distinct_percent",
+   "value": 24.8,
+   "scope": "full"
+  },
+  {
+   "column": "salary_eur",
+   "metric": "not_fitting_count",
+   "value": 0,
+   "scope": "full"
+  },
+  {
+   "column": "salary_eur",
+   "metric": "shortest_length",
+   "value": 5,
+   "scope": "full"
+  },
+  {
+   "column": "salary_eur",
+   "metric": "longest_length",
+   "value": 5,
+   "scope": "full"
+  },
+  {
+   "column": "salary_eur",
+   "metric": "average_length",
+   "value": 5.0,
+   "scope": "full"
+  },
+  {
+   "column": "salary_eur",
+   "metric": "masked_patterns",
+   "value": [
+    {
+     "pattern": "99999",
+     "count": 250,
+     "cut": false
+    }
+   ],
+   "scope": "full"
+  }
+ ],
+ "findings": [
+  {
+   "kind": "possibly_sensitive",
+   "interpretation": "Possibly sensitive field: its name suggests a person's name",
+   "why_it_matters": "Personal data needs care over who sees it, where it goes and how long it's kept.",
+   "recommended_action": "Check what this column holds, and treat it as personal data until you know.",
+   "evidence": [
+    {
+     "column": "full_name",
+     "metric": "missing_count",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "kind": "possibly_sensitive",
+   "interpretation": "Possibly sensitive field: its name suggests a date of birth",
+   "why_it_matters": "Personal data needs care over who sees it, where it goes and how long it's kept.",
+   "recommended_action": "Check what this column holds, and treat it as personal data until you know.",
+   "evidence": [
+    {
+     "column": "birth_date",
+     "metric": "missing_count",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "kind": "possible_identifier",
+   "interpretation": "Possible identifier",
+   "why_it_matters": "It may be the key that tells each row apart.",
+   "recommended_action": "Confirm whether this column identifies each row.",
+   "evidence": [
+    {
+     "column": "employee_no",
+     "metric": "distinct_count",
+     "value": 250
+    },
+    {
+     "column": "employee_no",
+     "metric": "distinct_percent",
+     "value": 100.0
+    }
+   ]
+  },
+  {
+   "kind": "possible_identifier",
+   "interpretation": "Possible identifier",
+   "why_it_matters": "It may be the key that tells each row apart.",
+   "recommended_action": "Confirm whether this column identifies each row.",
+   "evidence": [
+    {
+     "column": "birth_date",
+     "metric": "distinct_count",
+     "value": 248
+    },
+    {
+     "column": "birth_date",
+     "metric": "distinct_percent",
+     "value": 99.2
+    }
+   ]
+  }
+ ],
+ "not_fitting": {}
+}

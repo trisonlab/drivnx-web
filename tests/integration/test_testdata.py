@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from ..conftest import REPO_ROOT
+from ..spike_4a_profiles import main as write_spike_4a_profiles
 
 TESTDATA = REPO_ROOT / "testdata"
 GENERATOR = TESTDATA / "generate_csv.py"
@@ -58,6 +59,19 @@ def test_git_leaves_the_csvs_line_endings_alone() -> None:
     assert listing.stdout.strip().endswith("text: unset")
 
 
+def test_the_spike_4a_script_makes_every_profile_exactly(tmp_path: Path) -> None:
+    # DRIVN-8/AC-54: spike 4a's fixed profiles (DRIVN-75) are the app's own output for seeded data.
+    write_spike_4a_profiles(tmp_path)
+
+    committed = TESTDATA / "spike-4a"
+    assert _files_in(tmp_path) == _files_in(committed)
+    _, different, errors = filecmp.cmpfiles(
+        tmp_path, committed, _files_in(tmp_path), shallow=False
+    )
+    assert different == []
+    assert errors == []
+
+
 def test_nothing_else_is_in_testdata() -> None:
     # DRIVN-8/AC-54: anything hand-written has to say so here. The PostgreSQL fixture
     # is (DRIVN-45/AC-34): fixture.sql is the committed script that builds its database,
@@ -65,7 +79,7 @@ def test_nothing_else_is_in_testdata() -> None:
     outside_the_csvs = {
         name
         for name in _files_in(TESTDATA)
-        if not name.startswith(("csv/", "golden/"))
+        if not name.startswith(("csv/", "golden/", "spike-4a/"))
     }
 
     assert outside_the_csvs == {
