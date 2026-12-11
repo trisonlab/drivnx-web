@@ -24,12 +24,13 @@ from typing import Any
 
 import httpx
 from ai.context import build_context, item_ids
+from ai.explain import prompt
+from ai.provider import for_endpoints
 from ai.schemas import SCHEMAS, cited
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = ROOT / "testdata" / "spike-4a"
-PROMPTS = ROOT / "packages" / "ai" / "prompts"
 OUT = ROOT / "docs" / "product-research" / "spike-4a"
 REPORT = ROOT / "docs" / "product-research" / "spike-4a.md"
 OLLAMA = "http://127.0.0.1:11434/v1"
@@ -70,13 +71,6 @@ CANDIDATES = {
 }
 
 
-def prompt(action: str) -> tuple[int, str]:
-    """An action's prompt version and text, from its file's frontmatter and body."""
-    _, front, body = (PROMPTS / f"{action}.md").read_text(encoding="utf-8").split("---\n", 2)
-    version = next(int(line.split(":")[1]) for line in front.splitlines() if line.startswith("prompt_version:"))
-    return version, body.strip()
-
-
 def cases() -> list[dict[str, Any]]:
     """Every finding of every profile, a `not_fitting` finding once more with its values, and every column."""
     found = []
@@ -93,25 +87,12 @@ def cases() -> list[dict[str, Any]]:
     return found
 
 
-def _for_endpoints(schema: Any) -> Any:
-    """The schema without the keywords strict structured output refuses. The validator still checks them."""
-    if isinstance(schema, dict):
-        return {
-            key: _for_endpoints(value)
-            for key, value in schema.items()
-            if key not in ("minLength", "minItems", "title")
-        }
-    if isinstance(schema, list):
-        return [_for_endpoints(value) for value in schema]
-    return schema
-
-
 def ask(client: httpx.Client, candidate: Candidate, action: str, context: dict) -> dict[str, Any]:
     """One answer, as ADR 0014 decision 6 and ADR 0016 decision 1 ask for it: `json_schema` structured output, or
     `json_object` with the schema in the prompt where the endpoint refuses that, and an answer invalid as a whole
     asked for once more. Returns what happened, with the validated answer when there is one."""
     schema = SCHEMAS[action]
-    shape = _for_endpoints(schema.model_json_schema())
+    shape = for_endpoints(schema.model_json_schema())
     _, instructions = prompt(action)
     user = f"<context>\n{json.dumps(context, ensure_ascii=False)}\n</context>"
     key = os.environ.get(candidate.key_env, "") if candidate.key_env else ""
