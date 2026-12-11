@@ -1,6 +1,7 @@
 # 0014 — AI provider and models: one OpenAI-compatible layer, recommended presets, local AI first-class
 
-- **Status:** Proposed 2026-11-17, revised 2026-12-05, revised 2026-12-11 (decision 3, after spike 4a)
+- **Status:** Accepted 2026-12-11 by the team (proposed 2026-11-17, revised 2026-12-05 and 2026-12-11, decision 3 after
+  spike 4a)
 - **Date:** 2026-12-11
 - **Source:** The user's decisions in chat on 2026-11-17 and 2026-12-04, and the team's feedback in Pumble #meetings on
   2026-12-05, accepted by the user; spec `DRIVN-74` revision 3; direction doc Sections 1, 4, 6 and 11 ("External AI
