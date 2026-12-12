@@ -19,7 +19,8 @@ license: MIT
 4. **Review the diff yourself**: unintended changes, leftover debug code, TODOs, secrets, commented-out code, missing migrations, missing docs.
 5. **Check knowledge consistency**: if the change altered APIs, schema, infrastructure or decisions, update `.ai/knowledge/` and run `ai-skills knowledge check`.
 6. **Report honestly** using the template below, with each result as exactly one of PASS, FAIL, NOT RUN (unavailable) or BLOCKED. A failing or skipped check is reported as such, never rounded up to success. Words like "should work", "probably fixed" or "looks good" are not results.
-7. **Stop when proven.** If the task was only to verify, do not edit product code, add polish or unrelated tests; report and stop.
+7. **Give one verdict, pinned to the patch**: VERIFIED (every criterion PASS and every check run), NOT VERIFIED (anything FAIL) or INCONCLUSIVE (anything NOT RUN or BLOCKED, nothing FAIL), with the patch from `ai-skills fingerprint` (without the CLI: `git diff $(git merge-base <base> HEAD) | git patch-id --stable`). The verdict covers that patch only: any later edit needs a fresh run; a clean rebase keeps it (`ai-skills fingerprint --check <patch>`). Verifying your own work is a pre-check; the verdict that ships comes from a run or reviewer that did not write the change.
+8. **Stop when proven.** If the task was only to verify, do not edit product code, add polish or unrelated tests; report and stop.
 
 ## Output
 ```markdown
@@ -29,6 +30,7 @@ license: MIT
 | ... | `npm test -- orders` (12 passed) | PASS |
 Checks run: <commands + results>
 Not verified / known gaps: ...
+Verdict: VERIFIED | NOT VERIFIED | INCONCLUSIVE - patch <id> (commit <sha>)
 ```
 
 When the work belongs to a feature in `.ai/knowledge/requirements/`, the Criterion column uses its IDs
@@ -40,3 +42,4 @@ moves to `state: done` only with this table filled.
 - Running only the new test and not the surrounding suite.
 - Reporting "tests pass" when some were skipped or the suite did not run.
 - Treating a green CI on a different commit as evidence for this one.
+- Keeping a verdict after editing the change, or calling it VERIFIED with a check NOT RUN.

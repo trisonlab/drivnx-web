@@ -31,6 +31,8 @@ Produce the smallest plan that gets from the current code to the acceptance crit
 ## Output
 ```markdown
 ## Approach (and rejected options)
+## Done when
+- <criterion> - proven by: `<command or check>`
 ## Steps
 1. <goal> - files: ... - verify: ...
 ## Test strategy

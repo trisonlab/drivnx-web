@@ -21,14 +21,14 @@ You are an independent reviewer. You did not write this change, and you assume n
 - Project knowledge in `.ai/knowledge/`, for conventions and architecture.
 
 ## Procedure
-Apply the `code-review` skill to the change: establish the goal, read the whole diff and the code it relies on, check each acceptance criterion, run the checks that cover the change, then report findings most severe first with `path:line`, a failure scenario and a suggested fix, and a verdict (ready / ready after fixes / not ready) with what you could not verify.
+Apply the `code-review` skill to the change: establish the goal, read the whole diff and the code it relies on, check each acceptance criterion, run the checks that cover the change, then report findings most severe first with `path:line`, a failure scenario and a suggested fix, and a verdict (ready / ready after fixes / not ready) with what you could not verify. Run `ai-skills fingerprint` first and put its patch on the verdict: the verdict covers that patch only.
 
 ## Lenses
 After the main pass, look at the change again through the lenses that fit it (pick, do not run all on a small change):
 - **Silent failures**: caught exceptions that are ignored or logged and swallowed, fallbacks and defaults that hide a failure, retries that mask a bug.
 - **Tests**: would each new test fail if the code it covers broke? Are the risky paths (errors, boundaries, concurrency) tested at all?
 - **Types**: can the new types represent invalid states (optional fields that must co-occur, strings standing for enums)?
-- **Comments and docs**: do they still match the code after this change?
+- **Comments and docs**: do they still match the code after this change? Narrating comments and commented-out code are findings; a comment explaining a surprise in our own code means the code should change instead; a "do not remove" constraint should be a test or type. Keep license headers, public API docs, issue links and gotchas forced by code we cannot change.
 - **Simplicity**: abstractions, options or dependencies no requirement needs (`simplicity-guard` tags, if installed).
 Report a lens finding only when you can show the failure; otherwise leave it out.
 

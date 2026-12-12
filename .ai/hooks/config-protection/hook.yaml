@@ -1,10 +1,10 @@
 schema: ai-skill-os/hook/v1
 name: config-protection
-version: 1.0.0
+version: 1.1.0
 description: >-
   Stops an agent from making checks pass by weakening them: blocks added lines that relax type checking, switch
-  lint rules off, let CI steps fail, ignore a check's exit code or lower a coverage threshold; warns on blanket
-  suppressions and skipped tests in source. Only lines the change adds are checked.
+  lint rules off, let CI steps fail, ignore a check's exit code or lower a coverage threshold, and suppressions in
+  source that give no reason; warns on skipped tests and commented-out code. Only lines the change adds are checked.
 triggers: [pre-commit, post-edit, stop]
 default_enabled: true
 entry: hook.py
@@ -16,6 +16,7 @@ provenance:
   sources:
     - {ecosystem: everything-claude-code, path: scripts/hooks/config-protection.js, use: ideas}
     - {ecosystem: everything-claude-code, path: scripts/hooks/quality-gate.js, use: ideas}
+    - {ecosystem: pstack, path: pstack/agents/comment-sicko.md, use: ideas}
 license:
   spdx: MIT
 security:

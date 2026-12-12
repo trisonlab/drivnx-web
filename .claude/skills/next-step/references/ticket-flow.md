@@ -9,10 +9,10 @@ Use it top to bottom. The **first gate that is not met** is where the user is; i
 | 2 | Orient | Ticket, feature item and the code it touches have been read (`ai-skills context "<ticket title>"`, `ai-skills knowledge graph <ticket-id>`) | `knowledge-first` |
 | 3 | Clear | Every criterion in the ticket is testable and agreed; no open question blocks it | the project's to-spec skill (never guess a rule) |
 | 4 | Branch | The current branch or worktree is this ticket's own, with its ID in the name; another ticket's branch does not meet this gate, so recommend the skill rather than offering it as an aside (skip only when the user has said not to use branches) | `work-branch` / `worktrees` |
-| 5 | Plan | For more than one file or one seam: a short plan of steps, files and checks, agreed | `planning` (`simplicity-guard` if it grows) |
+| 5 | Plan | For more than one file or one seam: a short plan of steps, files and checks, agreed. Always a **Done when** list: each criterion with the command that will prove it, written before building | `planning` (`simplicity-guard` if it grows) |
 | 6 | Build | Each criterion: a failing test that names its ID (`<feature>/AC-01`), then the code, then green | `tdd` (`implementation` for non-testable glue; `debugging` when a failure is not understood) |
-| 7 | Verify | Whole suite and project checks run in this session; a table of every criterion with evidence | `verification` |
-| 8 | Review | Diff reviewed against the ticket and criteria; findings fixed or accepted | `code-review` (`security` for auth, input or secrets) |
+| 7 | Verify | Whole suite and project checks run in this session; a table of every criterion with evidence; verdict VERIFIED, recorded with its patch (`ai-skills fingerprint`) | `verification` |
+| 8 | Review | Diff reviewed against the ticket and criteria by someone who did not write it (the `reviewer` agent or a fresh subagent), at the same patch as gate 7; findings fixed or accepted. Any edit after the verdicts reopens gates 7 and 8; a clean rebase does not (`ai-skills fingerprint --check <patch>`) | `code-review` (`security` for auth, input or secrets) |
 | 9 | Ship | Only when the user asks: commit(s), PR text, ticket `state: done` | `delivery` / `finish-branch` |
 | 10 | Learn | Knowledge current (`knowledge discover`, decisions/terms recorded); rework explained | `knowledge-update`, `retrospective` |
 
