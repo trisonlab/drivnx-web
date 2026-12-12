@@ -3,9 +3,12 @@
 Looks only at lines this change ADDS (the git diff), so existing project configuration is never flagged:
 - block: a quality gate weakened in configuration - type checking relaxed, a lint rule switched off, CI steps
   allowed to fail, `|| true` after a check, a coverage threshold lowered;
-- warn: blanket suppressions and skipped tests in source (`@ts-nocheck`, bare `# noqa` / `# type: ignore`,
-  file-wide `eslint-disable`, `.skip(` / `@pytest.mark.skip`), which are sometimes legitimate.
-A line containing `ai-skills: allow` is skipped. Outside a git repository there is no diff, so nothing is checked.
+- block: a suppression in source with no reason - `@ts-nocheck`, `@ts-ignore`, `@ts-expect-error` with no
+  description, `eslint-disable` without `-- reason`, bare `# noqa` / `# type: ignore` (name the rule or error code);
+- warn: skipped tests (`.skip(`, `@pytest.mark.skip`, ...) and lines that look like commented-out code, which are
+  sometimes legitimate.
+A line containing `ai-skills: allow` is skipped, and so are files under .ai/ (managed by ai-skills) and, for the source
+rules, files that are not code (docs may name a suppression). Outside a git repository nothing is checked.
 """
 import re
 import subprocess
@@ -34,15 +37,28 @@ CONFIG_RULES = [
 ]
 THRESHOLD = re.compile(r"\b(fail_under|fail-under|cov-fail-under|coverageThreshold|minimum_coverage|branches|lines|statements|functions)\b\D{0,20}(\d+(\.\d+)?)")
 
+# (level, pattern, why): suppressions must say what they suppress and why (idea from pstack's comment-sicko)
 SOURCE_RULES = [
-    (re.compile(r"@ts-nocheck\b"), "turns off type checking for the whole file"),
-    (re.compile(r"@ts-ignore\b"), "silences a type error (prefer fixing it, or @ts-expect-error with a reason)"),
-    (re.compile(r"#\s*type:\s*ignore(?!\[)"), "blanket `# type: ignore` (name the error code, or fix it)"),
-    (re.compile(r"#\s*noqa(?!:)\s*$"), "blanket `# noqa` (name the rule, or fix it)"),
-    (re.compile(r"/\*\s*eslint-disable\s*\*/|//\s*eslint-disable\s*$"), "disables every lint rule in the file"),
-    (re.compile(r"\b(it|test|describe)\.skip\(|\bx(it|describe|test)\(|@pytest\.mark\.skip\b|@unittest\.skip\b|@Disabled\b|\bt\.Skip\("),
+    ("block", re.compile(r"@ts-nocheck\b"), "turns off type checking for the whole file"),
+    ("block", re.compile(r"@ts-ignore\b"), "silences a type error (fix it, or `@ts-expect-error <reason>`)"),
+    ("block", re.compile(r"@ts-expect-error\s*(\*/)?\s*$"), "`@ts-expect-error` with no reason after it"),
+    ("block", re.compile(r"#\s*type:\s*ignore(?!\[)"), "blanket `# type: ignore` (name the error code, or fix it)"),
+    ("block", re.compile(r"#\s*noqa(?!:)\s*$"), "blanket `# noqa` (name the rule, or fix it)"),
+    ("block", re.compile(r"/\*\s*eslint-disable\s*\*/|//\s*eslint-disable\s*$"), "disables every lint rule in the file"),
+    ("block", re.compile(r"eslint-disable(-next-line|-line)?\s+(?!.*\s--\s*\S)[@\w/-]+.*$"),
+     "`eslint-disable` without a reason (add `-- <why>`)"),
+    ("warn", re.compile(r"\b(it|test|describe)\.skip\(|\bx(it|describe|test)\(|@pytest\.mark\.skip\b|@unittest\.skip\b|@Disabled\b|\bt\.Skip\("),
      "skips a test"),
 ]
+
+# A comment whose text is a statement: commented-out code (delete it; git keeps the history).
+COMMENTED_OUT = [
+    re.compile(r"^\s*//\s*(const|let|var|return|import|export|await|console\.\w+\(|if\s*\(|for\s*\(|while\s*\(|"
+               r"function\s+\w+\s*\(|\w+(\.\w+)*\(.*\)\s*;|[\w.]+\s*=\s*[^=].*;)\s*.*$"),
+    re.compile(r"^\s*#\s*(def\s+\w+\(|class\s+\w+[:(]|import\s+\w|from\s+[\w.]+\s+import\s|return\b|print\(|"
+               r"(if|elif|for|while|with|try)\b.*:\s*$|[\w.]+\s*=\s*[\w\[{(\"'].*$|\w+(\.\w+)*\(.*\)\s*$)"),
+]
+CODE_FILE = re.compile(r"\.(py|js|jsx|ts|tsx|mjs|cjs|java|kt|go|rs|cs|swift|scala|dart|c|h|cpp|hpp|php|rb)$")
 
 
 def _diff(ctx):
@@ -98,7 +114,10 @@ def check(ctx):
             changes[rel] = ([(n, ln) for n, ln in enumerate(ctx.read(rel).splitlines(), 1)], [])
     out = []
     for path, (added, removed) in sorted(changes.items()):
+        if path.startswith(".ai/"):
+            continue       # files ai-skills manages (hooks, agents, worker brief): their text names these patterns
         is_config = bool(CONFIG.search(path))
+        is_code = bool(CODE_FILE.search(path)) and not is_config
         for n, ln in added:
             if ALLOW in ln:
                 continue
@@ -106,10 +125,15 @@ def check(ctx):
                 if rx.search(ln):
                     out.append(("block", f"{path}:{n}: {why}: `{ln.strip()[:100]}`"))
                     break
-            for rx, why in SOURCE_RULES:
+            if not is_code:
+                continue   # docs and data may mention a suppression without using one
+            for level, rx, why in SOURCE_RULES:
                 if rx.search(ln):
-                    out.append(("warn", f"{path}:{n}: {why}"))
+                    out.append((level, f"{path}:{n}: {why}"))
                     break
+            else:
+                if any(rx.match(ln) for rx in COMMENTED_OUT):
+                    out.append(("warn", f"{path}:{n}: looks like commented-out code (delete it; git keeps it)"))
         if is_config:
             before = {m.group(1): float(m.group(2)) for ln in removed for m in [THRESHOLD.search(ln)] if m}
             for n, ln in added:
@@ -118,6 +142,7 @@ def check(ctx):
                     out.append(("block", f"{path}:{n}: lowers the {m.group(1)} threshold from "
                                          f"{before[m.group(1)]:g} to {m.group(2)}"))
     if any(level == "block" for level, _ in out):
-        out.append(("block", "make the code pass the check instead; if the rule itself is wrong, change it in a "
-                             "separate, explained commit the user approves (mark the line `ai-skills: allow`)"))
+        out.append(("block", "make the code pass the check instead, or say what is suppressed and why; if the rule "
+                             "itself is wrong, change it in a separate, explained commit the user approves (mark the "
+                             "line `ai-skills: allow`)"))
     return out

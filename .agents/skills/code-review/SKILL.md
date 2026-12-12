@@ -28,10 +28,11 @@ Find what is wrong with a change before it ships, with evidence, without rewriti
    - data: migrations, backwards compatibility, data loss;
    - security: input validation, authorization, secrets, injection (apply `security`);
    - tests: missing cases, tests that cannot fail;
+   - **comments**: narrating comments and commented-out code are findings; a surprise explained in a comment should be made obvious in the code; a constraint ("do not remove") should be a test or type; a decision belongs in `.ai/knowledge/decisions/`. Keep license headers, public API docs, links to issues, and gotchas forced by code you cannot change. A `WHY:` that the changed code no longer matches is a finding.
    - **standards axis**: the project's documented conventions - search for every file that documents how code is written (`CONTRIBUTING.md`, `CODING_STANDARDS.md`, `AGENTS.md`/`CLAUDE.md`, linter configs, `docs/`) and cite the rule, then common code smells as judgement calls (a documented project rule overrides them; skip what tooling enforces): [references/smells.md](references/smells.md).
 6. **Keep only what you verified.** Report a finding when you can show the failure, not when it "might be" a problem; label judgement calls as such. Pre-existing problems outside the change are a separate note.
 7. **Write each finding** on one line where possible: `path:line: severity: problem. Scenario: input -> wrong result. Fix: ...` (severity: blocker / risk / nit / question). Security and architecture findings get a full paragraph with the reasoning.
-8. **Give a verdict**: ready / ready after fixes / not ready, plus what you could not verify. Report the two axes separately: a change can follow every standard and implement the wrong thing.
+8. **Give a verdict**: ready / ready after fixes / not ready, plus what you could not verify, with the patch it covers (`ai-skills fingerprint`); any later edit needs a new review. The author never gives the final verdict on their own change: review your own diff as a pre-check, then hand it to someone who did not write it. Report the two axes separately: a change can follow every standard and implement the wrong thing.
 
 ## Receiving review
 Comments on your change are claims to check, not orders. Read them all first; restate each in your own words; check it against the code; then answer with a technical acknowledgement or reasoned pushback - never performative agreement. If any item is unclear, ask about it before implementing *any* item (they are often related). Implement blockers first, then simple fixes, then complex ones, testing each. Details, when to push back, and the "implement it properly" check: [references/receiving-review.md](references/receiving-review.md).
@@ -48,6 +49,7 @@ Goal: <one line>
 ### Standards (judgement calls marked)
 ### Checks run
 ### Verdict
+<ready | ready after fixes | not ready> - patch <id>
 ```
 
 ## Failure modes
