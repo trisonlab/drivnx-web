@@ -32,10 +32,14 @@ skills:
   reason: requested
 - name: documentation
   reason: core skill (always on)
+- name: docx
+  reason: added by user
 - name: domain-modeling
   reason: core skill (always on)
 - name: finish-branch
   reason: requested
+- name: floorplan
+  reason: added by user
 - name: frontend-design
   reason: requested
 - name: frontend-testing
@@ -48,12 +52,16 @@ skills:
   reason: core skill (always on)
 - name: next-step
   reason: core skill (always on)
+- name: pdf
+  reason: added by user
 - name: performance
   reason: core skill (always on)
 - name: planning
   reason: core skill (always on)
 - name: postgres
   reason: requested
+- name: pptx
+  reason: added by user
 - name: python
   reason: requested
 - name: react
@@ -86,14 +94,6 @@ skills:
   reason: requested
 - name: work-branch
   reason: requested
-- name: floorplan
-  reason: added by user
-- name: docx
-  reason: added by user
-- name: pdf
-  reason: added by user
-- name: pptx
-  reason: added by user
 - name: xlsx
   reason: added by user
 excluded: []
@@ -121,3 +121,4 @@ agents:
 - explorer
 - knowledge-curator
 - reviewer
+edition: pstack
