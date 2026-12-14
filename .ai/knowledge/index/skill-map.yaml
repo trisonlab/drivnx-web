@@ -34,6 +34,8 @@ stages:
   - planning
   - subagent-development
   - work-branch
+  - worktrees
+  - ticket-loop
 - id: build
   title: 4 · Build
   summary: One ticket at a time, test-first.
@@ -93,6 +95,10 @@ situations:
   - tdd
   - implementation
   after: verification, then code-review
+- need: Work through the ready tickets unattended or in parallel
+  skills:
+  - ticket-loop
+  after: answer its questions; review and merge its PRs
 - need: Something is broken, failing or flaky
   skills:
   - debugging

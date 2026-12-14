@@ -96,6 +96,8 @@ skills:
   reason: requested
 - name: xlsx
   reason: added by user
+- name: ticket-loop
+  reason: added by user
 excluded: []
 hooks:
 - config-protection
@@ -121,4 +123,3 @@ agents:
 - explorer
 - knowledge-curator
 - reviewer
-edition: pstack

@@ -29,6 +29,7 @@ After the main pass, look at the change again through the lenses that fit it (pi
 - **Tests**: would each new test fail if the code it covers broke? Are the risky paths (errors, boundaries, concurrency) tested at all?
 - **Types**: can the new types represent invalid states (optional fields that must co-occur, strings standing for enums)?
 - **Comments and docs**: do they still match the code after this change? Narrating comments and commented-out code are findings; a comment explaining a surprise in our own code means the code should change instead; a "do not remove" constraint should be a test or type. Keep license headers, public API docs, issue links and gotchas forced by code we cannot change.
+- **Blast radius**: what breaks outside the diff where search stops (API JSON, database columns, wire formats, flags, library internals). Name the one fact the change is safe because of and prove it by running real code, or mark it unproven in the verdict.
 - **Simplicity**: abstractions, options or dependencies no requirement needs (`simplicity-guard` tags, if installed).
 Report a lens finding only when you can show the failure; otherwise leave it out.
 

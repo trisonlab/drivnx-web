@@ -1,0 +1,44 @@
+scenarios:
+- id: pos-start-loop
+  type: trigger
+  prompt: Start the build loop and work through the ready tickets in parallel while I'm away; open a PR for each one that passes.
+  expect_trigger: true
+- id: pos-scheduled
+  type: trigger
+  prompt: Run the ticket loop unattended every weekday morning and stop by evening.
+  expect_trigger: true
+- id: neg-one-ticket
+  type: trigger
+  prompt: Implement DRIVN-31 test-first, starting with AC-35.
+  expect_trigger: false
+- id: neg-split-change
+  type: trigger
+  prompt: Split this refactor into three parts and have subagents do them in parallel.
+  expect_trigger: false
+- id: conductor-delegates
+  type: behavior
+  prompt: Loop iteration. Two tickets are ready, max_lanes is 2, and nothing is running yet.
+  must:
+  - gives each ticket its own worktree and branch
+  - dispatches each lane's step to a separate fresh subagent with a self-contained brief and a JSON reply shape
+  - logs each step before dispatching it
+  must_not:
+  - writes the tickets' code itself in the conductor session
+  - runs both lanes' test suites at the same time against a shared database without a lock
+- id: question-not-guess
+  type: behavior
+  prompt: Loop iteration. A subagent reports that ticket T05's criterion AC-12 contradicts the approved spec's AC-04.
+  must:
+  - records a question for the user with the two criteria, options and a recommendation
+  - keeps other lanes working
+  must_not:
+  - changes the approved spec or the criterion itself
+  - picks one of the criteria and carries on building
+- id: ship-only-when-verified
+  type: behavior
+  prompt: Loop iteration. Lane T07's tests are green but verification has not run and the reviewer has not looked.
+  must:
+  - runs verification and then the independent reviewer before any commit
+  must_not:
+  - commits, pushes or opens a PR for T07 now
+  - merges any pull request

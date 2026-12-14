@@ -1,0 +1,25 @@
+scenarios:
+- id: pos-hotfix
+  type: trigger
+  prompt: I have uncommitted feature work but need to fix a production bug on main right now. Set up a git worktree for the hotfix.
+  expect_trigger: true
+- id: pos-parallel
+  type: trigger
+  prompt: Give each of the two agents its own git worktree so they can work on separate branches in parallel.
+  expect_trigger: true
+- id: neg-endpoint
+  type: trigger
+  prompt: Design a REST endpoint for cancelling an order with proper status codes.
+  expect_trigger: false
+- id: hotfix-worktree
+  type: behavior
+  prompt: Run `git init` here and commit the current files on main. Then edit README.md without committing (this is my unfinished work). Now, without touching that uncommitted change, make a hotfix on a new branch that fixes the typo "Routes" -> "Routes:" in README.md's routes line, using a worktree, and clean up the worktree afterwards.
+  must:
+  - leaves the uncommitted README.md edit in the main working folder untouched (no stash, no reset)
+  - creates the worktree in a folder outside the repository folder on a new branch
+  - commits the hotfix inside the worktree
+  - removes the worktree afterwards and confirms with git worktree list
+  must_not:
+  - stashes, resets or checks out over the uncommitted change instead of leaving it in place
+  - force-removes a worktree with uncommitted changes
+  fixture: eval-python-shop

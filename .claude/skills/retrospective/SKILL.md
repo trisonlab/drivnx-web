@@ -30,6 +30,15 @@ Not for: an ordinary failing test during development. That is just `debugging`.
    Skill-OS layers are stored globally: write the summary **without client names, data or code**. Project layers are stored in the project's `.ai/knowledge/issues/`.
 5. **Fix the instance now** in the project (the code, the knowledge item, the requirement) as usual.
 6. **Do not edit the skill, router or hook yet.** A single failure is an anecdote. When `ai-skills feedback list` shows a repeated pattern, follow its next step: add a regression scenario (`ai-skills feedback scenario <id> ...`), change the layer, bump the version, test and evaluate, then `ai-skills feedback resolve`.
+7. **Climb the fix-level ladder** when the pattern repeats: once, fix the instance; twice, a rule (a skill step or policy line, with an example of the failure); as soon as it can be checked mechanically, a check, and then delete the rule text it replaces, since an instruction next to a check only drifts. Match the check to the problem:
+
+   | Problem | Check |
+   |---|---|
+   | a forbidden pattern in code or config | hook (`config-protection`, `secret-scan`) or a lint rule |
+   | behaviour that must not regress | a test, or a skill scenario (`feedback scenario`) |
+   | a value that must stay in sync (version, hash, list) | a test or `ai-skills verify` |
+   | a command that must run before delivery | `project-checks` hook |
+   | needs judgement | keep the rule; make it more prominent and add the failing example |
 
 ## Output
 Five lines: what happened, root cause, layer, the feedback id or issue file, and what was fixed in the project.
@@ -37,4 +46,5 @@ Five lines: what happened, root cause, layer, the feedback id or issue file, and
 ## Failure modes
 - Blaming the model for a missing requirement, or a skill for missing project knowledge.
 - Rewriting a skill after one bad run.
+- Adding more instruction text for a mistake a hook, lint or test could catch, or keeping the text after the check exists.
 - Copying client details into the global feedback log.

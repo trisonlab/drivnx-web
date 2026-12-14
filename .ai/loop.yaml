@@ -1,0 +1,22 @@
+schema: ai-skill-os/loop/v1
+skill: build-loop
+log:
+  kind: page
+  url: https://claude.ai/artifact/ReXEvpLF8VmQCCU6JG1XgN
+tracker: plane
+chat:
+  name: pumble
+  plain_text: true
+  report_channel: null
+push: [origin, personal]
+max_lanes_cap: 3
+tests:
+  lock: true
+  fixture: uv run --frozen python tests/postgres_fixture.py start
+schedule:
+  days: 1-5
+  start: "09:03"
+  stop_new: "17:30"
+  close: "18:15"
+commit:
+  title: "{ticket}: {summary}"
