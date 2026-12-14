@@ -24,7 +24,7 @@ Before step 1, when the change belongs to a ticket, the current branch must be t
 3. **Red**: write ONE test for the next behaviour, in the project's test framework and style. Before running it, say which production change would make it fail. Run it and confirm it fails, and fails for the expected reason (an assertion, not an import or syntax error). Expected values come from an independent source (a worked example, the spec), never recomputed the way the code does.
 4. **Green**: write the minimum production code that makes it pass. Do not add behaviour no test asks for. Run the whole relevant suite: everything passes.
 5. **Refactor**: remove duplication and improve names with the tests green; run them after each change.
-6. **Repeat** from step 3, one vertical slice per cycle - never all tests first, then all code. Commit at green points if the user wants commits (`work-branch`).
+6. **Repeat** from step 3, one vertical slice per cycle - never all tests first, then all code. Commit at green points if the user wants commits (`work-branch`); for a bug, the failing test may land first as its own commit, then the fix.
 7. **Report** the cycle honestly: which tests were written, that each was seen failing, and the final run result.
 
 Mock only at system boundaries (external APIs, time, randomness, sometimes the database or filesystem), never your own modules. What makes a test worth keeping, mocking rules and the mutation check: [references/good-tests.md](references/good-tests.md). Excuses for skipping a step and the answers to them: [references/rationalizations.md](references/rationalizations.md).

@@ -1,7 +1,7 @@
 schema: ai-skill-os/lock/v1
-generated_at: '2026-12-12T10:18:48+00:00'
+generated_at: '2026-12-14T14:41:02+00:00'
 skill_os:
-  commit: a2db24c026bd32c53fbf9850b7372bc89c7b6371
+  commit: 87a41142734f259043be3a40d7ef93b57a05057a
 skills:
   acceptance-criteria:
     version: 1.1.0
@@ -76,17 +76,17 @@ skills:
     trust: trusted
     requested_by: manifest
   testing:
-    version: 1.0.1
-    content_hash: sha256:e85b668d15851b6bbfa702e2cc5f286a0f0a08370d00fea93722665efb719085
+    version: 1.1.0
+    content_hash: sha256:0d65b038652fd029e18b4d9cbe7745c797584fae9b03c5836ab596ceb62e1ffc
     source:
       type: builtin
-    provenance: original
+    provenance: inspired
     license: MIT
     trust: trusted
     requested_by: manifest
   code-review:
-    version: 1.4.0
-    content_hash: sha256:dda6c6af8d2fbbd57d9fec89d24436d4204f2c9d4aef9dcaca38e60d99653e00
+    version: 1.6.0
+    content_hash: sha256:2c954147ec2b512fa72de9db1d7320093d126acee4078418d634d0143b07df33
     source:
       type: builtin
     provenance: merged
@@ -103,8 +103,8 @@ skills:
     trust: trusted
     requested_by: manifest
   debugging:
-    version: 1.3.0
-    content_hash: sha256:16ba8aaa84198016c1704d1c9a39059c5204cd853cd63a8a42a193254f4c35b3
+    version: 1.4.0
+    content_hash: sha256:c1337261874d30146ec90db984deba79ed4a756430790284fb94d52ff891d8c8
     source:
       type: builtin
     provenance: merged
@@ -121,8 +121,8 @@ skills:
     trust: trusted
     requested_by: manifest
   delivery:
-    version: 1.4.0
-    content_hash: sha256:4c093c607fec0bf678f66fa43d3b65ba1a7fec6f692d2c809fcd56728e64a3fa
+    version: 1.5.0
+    content_hash: sha256:c3ce4213a96bc6681d671ac85fadf72e5b542abfcd68c069e907ef7ef8a8f020
     source:
       type: builtin
     provenance: inspired
@@ -259,11 +259,11 @@ skills:
     trust: trusted
     requested_by: manifest
   performance:
-    version: 1.0.0
-    content_hash: sha256:9bd8eeaa92c438ccdfd04e0acc1b27d49356d9979f97749462301e784ce0b409
+    version: 1.1.0
+    content_hash: sha256:cf4d11b29b492b187e241c18b26d7373e37ef666b3768c247aac96c14cf85f8c
     source:
       type: builtin
-    provenance: original
+    provenance: inspired
     license: MIT
     trust: trusted
     requested_by: manifest
@@ -357,11 +357,11 @@ skills:
     trust: trusted
     requested_by: manifest
   retrospective:
-    version: 1.0.2
-    content_hash: sha256:2e1f094fee0a361a40997f80bdbb73d4d938b56f8257d1a901f7ffc9f3c27bf8
+    version: 1.1.0
+    content_hash: sha256:7a17212b4fdc4f6d2d2c14890ddf31f8060bcd66bed8da487c3605f17eb662ca
     source:
       type: builtin
-    provenance: original
+    provenance: inspired
     license: MIT
     trust: trusted
     requested_by: manifest
@@ -375,8 +375,8 @@ skills:
     trust: trusted
     requested_by: manifest
   simplicity-guard:
-    version: 1.1.1
-    content_hash: sha256:b8c5e41de70516fe6b9cfad18264d76427c59fa2efb485f42ca37c3593bba249
+    version: 1.2.0
+    content_hash: sha256:a4187b9c3d8d59bcf67e47a13f0e56d4b945e890fc8f30b20f774d08f99ce20c
     source:
       type: builtin
     provenance: merged
@@ -393,11 +393,29 @@ skills:
     trust: trusted
     requested_by: manifest
   tdd:
-    version: 1.3.0
-    content_hash: sha256:b555e62faa9adb1bd59bb25c69cca2fc56f79fde35887a47844413334fb270c9
+    version: 1.3.1
+    content_hash: sha256:99772164036524e7ffe23dfb4ad1a91a3e60236643d7c441e74572175ea9c2db
     source:
       type: builtin
     provenance: merged
+    license: MIT
+    trust: trusted
+    requested_by: manifest
+  worktrees:
+    version: 1.0.0
+    content_hash: sha256:d8bdbb6b17ac12a94f3b09edcf6ae14020a0f1a050f0a655e852bf2654be56e4
+    source:
+      type: builtin
+    provenance: inspired
+    license: MIT
+    trust: trusted
+    requested_by: dependency
+  ticket-loop:
+    version: 1.3.0
+    content_hash: sha256:99aba63089ad29adff7ce8771ebec5a0944512d24d9861c7244f669e5cde3590
+    source:
+      type: builtin
+    provenance: inspired
     license: MIT
     trust: trusted
     requested_by: manifest
@@ -432,10 +450,6 @@ skills:
     license: Apache-2.0
     trust: trusted
     requested_by: manifest
-edition:
-  name: pstack
-  ref: v0.3.0
-  commit: a2db24c026bd32c53fbf9850b7372bc89c7b6371
 policies:
   knowledge:
     order: 10
@@ -474,14 +488,15 @@ policies:
       (`node`, `python`, `next-server`), which also stops the user's own servers.
   simplicity:
     order: 40
-    content_hash: sha256:169d3eff5f70d03b3c4b14c994467a5340793b3825bcd49ff28b0eca70f9c131
+    content_hash: sha256:9692988ee7bb6f7303d40cbf02abe185913726fb78135ad5d6607e4089165c54
     rules:
-    - 'Before adding code, stop at the first rung that holds: is it needed at all; is it already in this
-      codebase; does the standard library, the platform or an installed dependency do it; only then write
-      the least new code that stays clear. No abstraction, option or layer for a need nobody has yet.'
-    - No comments that narrate code, and no commented-out code. Make a surprise obvious in the code instead;
-      turn a constraint into a test or type; put a decision in `.ai/knowledge/decisions/`. Keep `WHY:`
-      only for what code can't say.
+    - 'Before adding code, take the first rung that holds: not needed; already in this codebase; standard
+      library, platform or an installed dependency; else the least new code that stays clear; no unneeded
+      layer or option. Be lazy about the solution, never the change: finish every caller, test and config
+      it reaches. Never cut input validation, data-loss handling, security, accessibility or anything
+      asked for.'
+    - No narrating or commented-out code. Make a surprise obvious in code; turn a constraint into a test
+      or type; record a decision in `.ai/knowledge/decisions/`. `WHY:` only for what code can't say.
   branches:
     order: 45
     content_hash: sha256:b4a18a36f3656c244b39c7741703674b7764f17504c7e4a966577101a0e49402
@@ -495,8 +510,12 @@ policies:
     content_hash: sha256:520e6ec53fa1fe42963b68a22c046202d772da99ba4f2988411dd72c636340e3
     rules:
     - Skill versions are pinned in `.ai/lock.yaml`. Do not edit installed skills in place.
+edition:
+  name: current
+  ref: null
+  commit: 87a41142734f259043be3a40d7ef93b57a05057a
 worker:
-  content_hash: sha256:5ae17d94530621bc01e3e7b541ce491d32b1b2ab41f116ef0b080ef9a678131f
+  content_hash: sha256:018dd385fc087cd793b890782f1a97bfa690cc083622a693c6abbb380bc5d248
 agents:
   explorer:
     version: 1.1.0
@@ -505,8 +524,8 @@ agents:
     version: 1.1.0
     content_hash: sha256:4a0435047c28a823c8b05002a3fc639f61d5521a7d22849130cc3ccd9ac0ff2d
   reviewer:
-    version: 1.3.0
-    content_hash: sha256:26ce479a5c9188708d1cdb565131a11b4a62ada9ceb93b6bdf4dbbcd35249511
+    version: 1.4.0
+    content_hash: sha256:a0767017eb8371a40372d4f70be6f51da2c9aeade394d308545d75bb3bf5704a
 materialized:
   mode: portable
   dirs:
@@ -554,9 +573,11 @@ materialized:
   - subagent-development
   - tdd
   - testing
+  - ticket-loop
   - verification
   - web-design-guidelines
   - work-branch
+  - worktrees
   - xlsx
 hooks:
   runner: sha256:ddb349ad3e8e3e0eae0967f309beaa7b8b22c4079782d7ba0c329111124cc471
