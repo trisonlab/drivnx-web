@@ -1,6 +1,6 @@
 # 0016 — AI output contract: structured, cited, banded, versioned, and always Inferred
 
-- **Status:** Proposed 2026-11-17
+- **Status:** Accepted 2026-12-11 by the team (proposed 2026-11-17)
 - **Date:** 2026-11-17
 - **Source:** The user's decisions in chat on 2026-11-17, recorded in spec `CFX-APP-ai-enablement` (deleted); now applied by spec `DRIVN-74`; direction doc
   Sections 3 (confidence only on Inferred items), 6 (structured outputs only), 10 (AI fixtures) and 12 (trust-state rules)
