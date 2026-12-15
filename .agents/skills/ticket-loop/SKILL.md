@@ -36,7 +36,10 @@ rules, or change approved specs, ADRs, dependencies or lockfiles. This standing 
 apply): `log` (`file`, or `page` with its `url`), `tracker`, `chat` (and whether it shows text raw), `push` (remotes),
 `max_lanes_cap` (what the machine's memory allows), `limits` (overrides of the budget profile), `tests` (`lock`,
 `fixture`: the command that starts a shared test service), `schedule` (UTC `days`, `start`, `stop_new`, `close`) and
-`commit.title`. The bookkeeping is code, not judgement; use it instead of tracking these yourself:
+`commit.title` and `tickets` (`from`: the folder holding `.ai/knowledge/work/` when the tickets live in another repo,
+such as a docs repo; `title`: a regex picking this repo's tickets, e.g. `^be:`). With `tickets.from` set, read tickets
+with `ai-skills next --project <that folder>`, and change a ticket's state there, on its own branch and PR in that
+repo; never copy a ticket into this one. The bookkeeping is code, not judgement; use it instead of tracking these yourself:
 - `ai-skills loop start [--run <id>] --mode loop|scheduled`: takes the run lock (another live run refuses), mints the
   run id on the first iteration and continues it on later ones; returns `steps_left` and the limits.
 - `ai-skills loop plan --json`: the lanes to fill, in order, with each one's next step. A stuck lane takes no slot.
@@ -55,7 +58,7 @@ or a temp dir. When the log is a page, mirror each record there too.
    (another run holds the lock); `steps_left` is 0 or the schedule's `stop_new` time has passed; or the tools the loop needs (its log, the skills, the reviewer agent) are missing in this session.
    Some headless modes lack tools an interactive session has: check, don't assume.
 2. **Read answers** to earlier questions and act on each exactly; mark them resolved.
-3. **Orient**: `git status`, `git worktree list`, `ai-skills next --json` (ready, blocked, stale tickets).
+3. **Orient**: `git status`, `git worktree list`, `ai-skills next --json` (ready, blocked, stale tickets; `--project <tickets.from>` when set).
 4. **Fill the lanes** from `ai-skills loop plan --json` (its `max_lanes` is the profile's, capped by the config and
    overridden by the user's own setting in the log): open lanes first; then
    `ready` tickets whose blockers are done, in `ai-skills next` order; then a ticket whose only open blocker has
