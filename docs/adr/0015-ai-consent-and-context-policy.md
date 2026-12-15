@@ -1,6 +1,6 @@
 # 0015 — AI consent and context policy: workspace opt-in, a preview on every request, raw values never kept
 
-- **Status:** Proposed 2026-11-17, revised 2026-12-05 (decision 7)
+- **Status:** Accepted 2026-12-11 by the team (proposed 2026-11-17, revised 2026-12-05, decision 7)
 - **Date:** 2026-11-17
 - **Source:** The user's decisions in chat on 2026-11-17, recorded in spec `CFX-APP-ai-enablement` (deleted); now applied by spec `DRIVN-74`; direction doc
   Sections 1 ("Egress must be explicit"), 6, 7 and 11 ("AI consent granularity"); ADR 0004; threat register

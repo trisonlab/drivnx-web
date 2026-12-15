@@ -20,7 +20,7 @@ def front_matter_version(text: str) -> int:
 
 @pytest.mark.parametrize("action", ["explain_finding", "explain_column"])
 def test_a_prompt_matches_its_locked_version_and_hash(action: str) -> None:
-    # DRIVN-74/AC-01: any wording change must bump prompt_version and the lock together.
+    # DRIVN-74/AC-01, DRIVN-74/AC-27: any wording change must bump prompt_version and the lock together.
     lock = PROMPT_LOCK
     text = (PROMPTS / f"{action}.md").read_bytes()
 
