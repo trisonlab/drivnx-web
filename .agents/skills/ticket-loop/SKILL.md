@@ -51,7 +51,16 @@ repo; never copy a ticket into this one. The bookkeeping is code, not judgement;
   the chat shows text raw. Post it to the chat at the end of a run when `chat` is set.
 - `ai-skills loop schedule on|off` (cron) and `ai-skills loop scheduled start|stop` (what cron runs).
 Plans live in the loop's state folder (`ai-skills loop check` prints it) under `plans/<ticket>.md`, never in the repo
-or a temp dir. When the log is a page, mirror each record there too.
+or a temp dir. Every record rewrites the loop's own page, `page.html` in that folder (`loop start` returns its path;
+`ai-skills loop page open` opens it): give the user that path when a run starts and again in the end-of-run report.
+When `log` is also a hosted page, mirror each record there too.
+Ask the user through the loop, not only in the chat: record each question with `ai-skills loop ask --ticket T
+--text <question> --option <choice> ... --recommend <n>` (2-4 choices; `--recommend` is the number of the one
+you recommend), then the step with `--result question`. The loop UI shows them as choices.
+The user answers with `ai-skills loop answer --ticket T [--question <n>] --text ...` or in the loop UI
+(`ai-skills loop ui`). An answer sets `answered` on the lane (`loop status --json`) and is appended to its plan under
+`## Answer from the user`: before placing that lane, read the answer and continue from it; don't ask again what it
+settles.
 
 ## Procedure (one iteration)
 1. **Gates.** Stop (and under a loop runner, end the loop) when: the user paused it; `ai-skills loop start` refuses
