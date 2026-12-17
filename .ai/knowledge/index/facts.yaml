@@ -1,5 +1,5 @@
 schema: ai-skill-os/knowledge-facts/v1
-updated_at: '2026-12-05T09:44:26+00:00'
+updated_at: '2026-12-05T14:25:50+00:00'
 facts:
 - id: api:openapi
   status: INFERRED
@@ -12,7 +12,7 @@ facts:
 - id: ci:github-actions
   status: CONFIRMED
   evidence: .github/workflows/ci.yml
-  sha256: 2b422ab2802952f88c49aeb9a34c7a32659f1579b1f29183b3f2e87d29a74dd8
+  sha256: 8bbae194359645fd5fa491fa04d9b22da8b40131dde56e423030e1d0376a88af
   source: detector
 - id: cloud:aws
   status: INFERRED
